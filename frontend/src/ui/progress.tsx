@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { campaignIds, campaigns, GAME, rarityLabels, type CampaignId } from '../content/game.ts';
+import { GAME, rarityLabels, type CampaignId } from '../content/game.ts';
 import { slotLabels } from '../content/strings.ts';
 import { stickers } from '../content/stickers.ts';
 import { addDays, formatDay, weekStart } from '../domain/calendar.ts';
 import { allAchievements, bossStatus, catalog, endedUnlocked, getQuests, levelProgress, scrollLog, tally, weeklyConsistency } from '../domain/engine.ts';
 import { allSeasons } from '../domain/seasons.ts';
+import { activeCampaigns, campaignFor } from '../domain/campaigns.ts';
 import { enabled, makeId } from '../domain/state.ts';
 import { assetStyle, CosmeticArt } from './art.tsx';
 import { useGame } from './game-context.tsx';
@@ -20,13 +21,14 @@ export function StoryMap({ region }: { region: CampaignId | null }) {
   if (!enabled(state, 'story')) return <><PageTitle title="Hartă"/><Empty text="Poveștile sunt puse deoparte. Le poți porni din Setări."/></>;
   return <><PageTitle title="Harta poveștii" description={chapterSeason?.name ?? 'Pregătim potecile pentru prima expediție.'}/>
     {allSeasons.length > 1 && <div className="page-actions"><Field label="Sezon"><select value={chapterSeason?.id ?? ''} onChange={(event) => setDefinition(allSeasons.find((item) => item.id === event.target.value))}>{allSeasons.filter((item) => item.startDate <= game.day).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field></div>}
-    <div className="region-grid">{campaignIds.map((id) => {
-      const campaign = campaigns[id];
-      const level = levelProgress(state.campaignXp[id]).level;
+    {!activeCampaigns(state).length && <Empty text="Creează sau reactivează o campanie ca să-ți vezi regiunile aici."/>}
+    <div className="region-grid">{activeCampaigns(state).map((campaign) => {
+      const id = campaign.id;
+      const level = levelProgress(state.campaignXp[id] ?? 0).level;
       const chapters = chapterSeason?.chapters.filter((item) => item.campaign === id) ?? [];
       return <section className={`panel region-card ${selected === id ? 'chosen' : ''}`} data-tour-target={id === 'study' ? 'story' : undefined} key={id}>
         <button className="region-heading" type="button" aria-expanded={selected === id} onClick={() => setSelected(selected === id ? null : id)}>
-          <IconTile name={campaign.icon} color={campaign.color}/><span><strong>{campaign.region}</strong><small>{campaign.name}</small></span><Icon name="chevron" size={18}/>
+          <IconTile name={campaign.icon} color={campaign.color}/><span><strong>{campaign.name}</strong><small>{campaign.why || 'Regiunea ta de poveste'}</small></span><Icon name="chevron" size={18}/>
         </button>
         {selected === id && <div className="chapter-list">
           {!chapters.length && <Empty text="Capitolele se deschid odată cu sezonul."/>}
@@ -77,7 +79,7 @@ export function Collection() {
       })}
     </div></>}
     {tab === 'stickers' && <div className="collection-grid">{stickers.map((item) => {
-      const campaign = campaigns[item.campaign];
+      const campaign = campaignFor(state, item.campaign);
       return <article className="panel collection-item" key={item.id}>
         <IconTile name={campaign.icon} color={campaign.color}/><h3>{item.name}</h3><p>{campaign.name}</p>
         <span className="count-badge">{state.inventory.includes(item.id) ? 'În album' : 'De descoperit'}</span>

@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { campaignIds, rarities } from '../game.ts';
 import { daysBetween, validDay } from '../../domain/calendar.ts';
+import { campaignId } from '../../domain/campaigns.ts';
 
 export const situations = [
   'morning', 'sprintStart', 'sprintEnd', 'taskDone', 'combo', 'levelUp', 'chest',
   'bossHit', 'bossDefeated', 'badDay', 'comeback', 'windDown', 'scrollAlternative',
 ] as const;
 export type Situation = typeof situations[number];
-export const metrics = ['task', 'sprint', 'focus', 'pages', 'questions', 'behavior', 'mock', 'boss', 'day', 'water', 'walk', 'cook', 'sleep'] as const;
+export const metrics = ['task', 'sprint', 'focus', 'pages', 'questions', 'behavior', 'mock', 'boss', 'day', 'water', 'walk', 'cook', 'sleep', 'progress'] as const;
 export type Metric = typeof metrics[number];
 
 const id = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -15,7 +16,7 @@ const label = z.string().trim().min(2);
 const date = z.string().refine(validDay, 'Use an existing calendar date (YYYY-MM-DD)');
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 const palette = z.object({ primary: hex, accent: hex, background: hex, darkBackground: hex });
-export const targetSchema = z.object({ metric: z.enum(metrics), target: z.number().int().positive(), campaign: z.enum(campaignIds).optional() });
+export const targetSchema = z.object({ metric: z.enum(metrics), target: z.number().int().positive(), campaign: campaignId.optional() });
 export const questSchema = targetSchema.extend({ id, name: label, detail: label });
 export const achievementSchema = questSchema.extend({ hidden: z.boolean() });
 export const slots = ['hat', 'scarf', 'background', 'outfit'] as const;
@@ -28,7 +29,7 @@ const lootItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.enum(['xp', 'scroll']), amount: z.number().int().positive(), weight: z.number().positive() }),
   z.object({ kind: z.literal('reward'), weight: z.number().positive() }),
 ]);
-const chapter = z.object({ id, campaign: z.enum(campaignIds), level: z.number().int().positive(), name: label, scene: label });
+const chapter = z.object({ id, campaign: campaignId, level: z.number().int().positive(), name: label, scene: label });
 export const seasonSchema = z.object({
   id, name: label, tagline: label, startDate: date, endDate: date, palette,
   boss: z.object({ name: label, art: z.enum(['ice', 'forest', 'night']), baseHp: z.number().int().positive(), weeklyIncrease: z.number().int().nonnegative() }),

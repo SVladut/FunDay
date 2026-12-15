@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { campaignIds, campaigns, rarityLabels, type CampaignId } from '../content/game.ts';
+import { rarityLabels } from '../content/game.ts';
 import { navigation } from '../content/strings.ts';
+import { weekDays, weekDayNames } from '../content/customization.ts';
 import { formatDay } from '../domain/calendar.ts';
+import { activeCampaigns, campaignFor, repeatSchema, taskPattern, type RepeatRule } from '../domain/campaigns.ts';
 import { catalog, done, shouldSplit, visibleTasks } from '../domain/engine.ts';
 import { enabled, makeId, type Task } from '../domain/state.ts';
 import { allSeasons } from '../domain/seasons.ts';
 import { Companion } from './art.tsx';
 import { useGame, type DialogState } from './game-context.tsx';
-import { Empty, Field, Icon, IconTile, Toggle } from './primitives.tsx';
+import { Empty, Field, Icon, IconTile } from './primitives.tsx';
 import { Recap } from './progress.tsx';
 
-function Modal({ title, children }: { title: string; children: ReactNode }) {
+export function Modal({ title, children }: { title: string; children: ReactNode }) {
   const game = useGame();
   const element = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -33,15 +35,28 @@ function Modal({ title, children }: { title: string; children: ReactNode }) {
 
 function TaskForm({ task }: { task?: Task }) {
   const game = useGame();
-  const [recurring, setRecurring] = useState(task?.recurring ?? false);
+  const [repeat, setRepeat] = useState<RepeatRule['type']>(task ? taskPattern(task).type : 'once');
+  const [weekdays, setWeekdays] = useState(task?.repeat?.type === 'weekdays' ? task.repeat.days : [1, 3, 5]);
+  const [error, setError] = useState('');
+  const choices = activeCampaigns(game.state);
+  const current = task ? campaignFor(game.state, task.campaignId) : undefined;
+  const start = task?.repeat && 'start' in task.repeat ? task.repeat.start : game.day;
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const title = String(form.get('title') ?? '').trim();
     if (!title) return;
+    const rule = repeatSchema.safeParse({
+      type: repeat, days: repeat === 'weekdays' ? weekdays : Number(form.get('interval')), times: Number(form.get('times')),
+      start: form.get('start') || game.day,
+    });
+    if (!rule.success) { setError('Alege zilele și intervalul pentru repetare.'); return; }
+    const campaignId = String(form.get('campaign') ?? '');
+    if (!campaignId) return;
     const item: Task = {
-      id: task?.id || makeId(), title, firstStep: String(form.get('step') ?? '').trim(), campaignId: form.get('campaign') as CampaignId,
-      durationMin: Number(form.get('duration')), type: form.get('type') === 'bonus' ? 'bonus' : 'main', recurring,
+      id: task?.id || makeId(), title, firstStep: String(form.get('step') ?? '').trim(), campaignId,
+      durationMin: Number(form.get('duration')), type: form.get('type') === 'bonus' ? 'bonus' : 'main',
+      recurring: repeat !== 'once', repeat: rule.data,
       doneOn: task?.doneOn ?? null, skippedOn: task?.skippedOn ?? null, skipCount: task?.skipCount ?? 0, split: task?.split ?? false,
     };
     game.commit((previous) => ({ ...previous, tasks: task?.id ? previous.tasks.map((entry) => entry.id === task.id ? item : entry) : [...previous.tasks, item] }));
@@ -49,16 +64,29 @@ function TaskForm({ task }: { task?: Task }) {
     game.showToast(task?.id ? 'Misiunea a fost actualizată.' : 'Misiunea a fost adăugată.');
   }
   return <Modal title={task?.id ? 'Editează misiunea' : 'Adaugă o misiune'}>
+    {!choices.length && !task?.id && <Empty text="Creează sau reactivează o campanie pentru a adăuga misiuni."/>}
     <form className="stack" onSubmit={save}>
       <Field label="Ce vrei să faci?"><input name="title" defaultValue={task?.title} required maxLength={200} placeholder="De exemplu, citește 10 pagini"/></Field>
       <Field label="Primul pas (opțional)"><input name="step" defaultValue={task?.firstStep} maxLength={200} placeholder="Deschide cartea"/></Field>
       <div className="field-grid">
-        <Field label="Campanie"><select name="campaign" defaultValue={task?.campaignId ?? 'study'}>{campaignIds.map((id) => <option value={id} key={id}>{campaigns[id].name}</option>)}</select></Field>
-        <Field label="Minute estimate"><input name="duration" type="number" min="1" max="180" defaultValue={task?.durationMin ?? 10} required/></Field>
+        <Field label="Campanie"><select name="campaign" defaultValue={task?.campaignId ?? choices[0]?.id ?? ''} required>
+          {current && !choices.some((item) => item.id === current.id) && <option value={current.id}>{current.name}</option>}
+          {choices.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field>
+        <Field label="Minute estimate"><input name="duration" type="number" min="1" max="240" defaultValue={task?.durationMin ?? 10} required/></Field>
       </div>
       <Field label="Loc pe listă"><select name="type" defaultValue={task?.type ?? 'main'}><option value="main">Principală</option><option value="bonus">Bonus</option></select></Field>
-      <Toggle label="Repetă zilnic" checked={recurring} onChange={setRecurring}/>
-      <button className="button primary wide">Salvează misiunea</button>
+      <Field label="Repetare"><select value={repeat} onChange={(event) => { setRepeat(event.target.value as RepeatRule['type']); setError(''); }}>
+        <option value="once">O singură dată</option><option value="daily">Zilnic</option><option value="weekdays">În anumite zile</option>
+        <option value="interval">La un interval de zile</option><option value="weekly">De câteva ori pe săptămână</option>
+      </select></Field>
+      {repeat === 'weekdays' && <div className="segmented" aria-label="Zilele de repetare">{weekDays.map((name, index) =>
+        <button type="button" aria-label={weekDayNames[index]} aria-pressed={weekdays.includes(index + 1)} key={name}
+          onClick={() => setWeekdays(weekdays.includes(index + 1) ? weekdays.filter((day) => day !== index + 1) : [...weekdays, index + 1])}>{name}</button>)}</div>}
+      {repeat === 'interval' && <Field label="Din câte în câte zile?"><input name="interval" type="number" min="2" max="365" defaultValue={task?.repeat?.type === 'interval' ? task.repeat.days : 2} required/></Field>}
+      {repeat === 'weekly' && <Field label="De câte ori pe săptămână?"><input name="times" type="number" min="1" max="7" defaultValue={task?.repeat?.type === 'weekly' ? task.repeat.times : 3} required/></Field>}
+      {['weekdays', 'interval', 'weekly'].includes(repeat) && <Field label="Prima zi"><input name="start" type="date" defaultValue={start} required/></Field>}
+      {error && <p className="mini-note" role="alert">{error}</p>}
+      <button className="button primary wide" disabled={!choices.length && !task?.id}>Salvează misiunea</button>
     </form>
   </Modal>;
 }
@@ -70,7 +98,7 @@ function TaskManager() {
     <button className="button primary" onClick={() => game.setDialog({ kind: 'task' })}><Icon name="plus" size={17}/> Adaugă o misiune</button>
     {!game.state.tasks.length && <Empty text="Lista e la început."/>}
     {game.state.tasks.map((task) => <div className="list-item stack-item" key={task.id}>
-      <div><strong>{task.title}</strong><small>{campaigns[task.campaignId].name}{done(task, game.day) ? ' · Bifată' : task.skippedOn === game.day ? ' · Pusă deoparte azi' : ''}</small></div>
+      <div><strong>{task.title}</strong><small>{campaignFor(game.state, task.campaignId).name}{done(task, game.day) ? ' · Bifată' : task.skippedOn === game.day ? ' · Pusă deoparte azi' : ''}</small></div>
       <div className="group">
         {enabled(game.state, 'adaptive') && shouldSplit(task) && <button className="button secondary small" onClick={() => game.splitTask(task)}>Creează un pas mic</button>}
         {task.skippedOn === game.day && <button className="button ghost small" onClick={() => game.commit((previous) => ({ ...previous, tasks: previous.tasks.map((entry) => entry.id === task.id ? { ...entry, skippedOn: null } : entry) }))}>Adu înapoi</button>}

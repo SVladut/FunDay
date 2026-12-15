@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { campaigns, GAME } from '../content/game.ts';
+import { GAME } from '../content/game.ts';
+import { activeCampaigns, campaignFor } from '../domain/campaigns.ts';
 import { formatDay } from '../domain/calendar.ts';
 import { bossStatus, consistentWeeks, getQuests, globalXp, levelProgress, shouldSplit, visibleTasks, weeklyConsistency } from '../domain/engine.ts';
 import { done } from '../domain/engine.ts';
@@ -7,14 +8,14 @@ import { enabled, type Task } from '../domain/state.ts';
 import { allSeasons } from '../domain/seasons.ts';
 import { BossArt, Companion, WinterArt } from './art.tsx';
 import { useGame } from './game-context.tsx';
-import { Empty, Icon, IconTile, Meter, PageTitle, SectionTitle } from './primitives.tsx';
+import { Empty, Field, Icon, IconTile, Meter, PageTitle, SectionTitle } from './primitives.tsx';
 
 type TodayTask = Task & { tinyStep?: true };
 
 function TaskRow({ task, plain }: { task: TodayTask; plain: boolean }) {
   const game = useGame();
   const [menu, setMenu] = useState(false);
-  const campaign = campaigns[task.campaignId];
+  const campaign = campaignFor(game.state, task.campaignId);
   const finished = task.tinyStep ? game.state.events.some((event) => event.id === `tiny-${task.id}-${game.day}`) : done(task, game.day);
   return <article className={`task-row ${finished ? 'completed' : ''} ${game.highlight === task.id ? 'chosen' : ''}`} id={`task-${task.id}`} tabIndex={-1}>
     <div className="task-main">
@@ -101,6 +102,7 @@ export function Today() {
   const game = useGame();
   const { state, day } = game;
   const tasks = visibleTasks(state, day);
+  const availableCampaigns = activeCampaigns(state);
   const gentle = state.badDays.includes(day);
   const plain = state.settings.plain;
   const consistency = weeklyConsistency(state, day);
@@ -123,6 +125,12 @@ export function Today() {
             <button className="button ghost small" onClick={() => game.setDialog({ kind: 'task' })}><Icon name="plus" size={17}/> Adaugă</button>
           </div>
         </SectionTitle>
+        {availableCampaigns.length > 1 && <div className="task-filter"><Field label="Filtrează după campanie">
+          <select value={availableCampaigns.some((item) => item.id === state.taskCampaignFilter) ? state.taskCampaignFilter ?? '' : ''} onChange={(event) => {
+            game.setSelectedTask('');
+            game.commit((previous) => ({ ...previous, taskCampaignFilter: event.target.value || null }));
+          }}><option value="">Toate campaniile</option>{availableCampaigns.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        </Field></div>}
         {!plain && <div className="task-section-meta"><span>{gentle ? 'Pași mici' : 'PRINCIPALE'}</span><span>{finished} din {tasks.main.length} gata</span></div>}
         <div className="task-list" data-tour-target="tasks">{tasks.main.map((task) => <TaskRow key={task.id} task={task} plain={plain}/>)}</div>
         {!tasks.main.length && <Empty text="Ai loc pentru o misiune când îți vine o idee."/>}

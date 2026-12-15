@@ -1,10 +1,9 @@
 import { z } from 'zod';
-import { campaignIds } from '../content/game.ts';
 import { localClock } from '../domain/calendar.ts';
 import { makeId, seedState, stateSchema, type State } from '../domain/state.ts';
 
 const ordered = {
-  task: 'tasks', reward: 'rewards', alternative: 'alternatives',
+  campaign: 'campaigns', task: 'tasks', reward: 'rewards', alternative: 'alternatives',
   'book-history': 'bookHistory', 'mock-exam': 'mockExams', chest: 'pendingChests',
 } as const;
 const sets = {
@@ -12,7 +11,7 @@ const sets = {
   quest: 'clearedQuests', 'bad-day': 'badDays', boss: 'wonBosses',
 } as const;
 const byDate = { checkin: 'checkins', weight: 'weights', feedback: 'feedback' } as const;
-const profile = ['book', 'onboarding', 'tourStep', 'visited', 'lastAction', 'comeback', 'equipped', 'combo', 'activeSprint', 'extensions'] as const;
+const profile = ['book', 'onboarding', 'tourStep', 'visited', 'lastAction', 'comeback', 'equipped', 'combo', 'activeSprint', 'extensions', 'taskCampaignFilter'] as const;
 const ledger = ['event', 'xp', 'scroll-credit', 'chest-drop'] as const;
 const skipSettings = new Set(['dev', 'override']);
 
@@ -81,7 +80,7 @@ export function toMutations(before: State | null, after: State, batchId = makeId
   for (const event of newEvents) append('event', event.id, JSON.parse(JSON.stringify(event)));
   const chestOpened = before?.pendingChests.find((item) => !after.pendingChests.some((next) => next.id === item.id));
   const actionId = newEvents[0]?.id ?? (chestOpened ? `chest-${chestOpened.id}` : batchId);
-  for (const campaign of campaignIds) {
+  for (const campaign of Object.keys(after.campaignXp)) {
     const amount = after.campaignXp[campaign] - (before?.campaignXp[campaign] ?? 0);
     if (amount > 0) append('xp', `${actionId}-${campaign}`, { campaign, amount });
   }
@@ -123,13 +122,23 @@ export function project(cache: SyncCache, seed: State): State {
   };
   for (const [kind, field] of Object.entries(ordered)) {
     const entries = values(kind) as { item: unknown; order: number }[];
-    next[field] = entries.sort((a, b) => a.order - b.order).map((item) => item.item);
+    if (kind === 'campaign') {
+      seed.campaigns.forEach((item, order) => {
+        if (!records.has(keyFor({ kind, id: item.id }))) entries.push({ item, order });
+      });
+    }
+    if (entries.length || [...records.values()].some((item) => item.kind === kind)) {
+      next[field] = entries.sort((a, b) => a.order - b.order).map((item) => item.item);
+    }
   }
   for (const [kind, field] of Object.entries(sets)) next[field] = values(kind);
   for (const [kind, field] of Object.entries(byDate)) next[field] = values(kind);
-  const xp: State['campaignXp'] = { study: 0, reading: 0, body: 0, home: 0 };
-  for (const { campaign, amount } of values('xp') as { campaign: keyof State['campaignXp']; amount: number }[]) xp[campaign] += amount;
-  next.campaignXp = xp;
+  const campaigns = next.campaigns as State['campaigns'];
+  const xp = new Map(campaigns.map((campaign) => [campaign.id, 0]));
+  for (const { campaign, amount } of values('xp') as { campaign: string; amount: number }[]) {
+    xp.set(campaign, (xp.get(campaign) ?? 0) + amount);
+  }
+  next.campaignXp = Object.fromEntries(xp);
   next.scrollCredit = Math.max(0, (values('scroll-credit') as { amount: number }[]).reduce((total, item) => total + item.amount, 0));
   const daily: State['dailyChests'] = {};
   for (const { date, amount } of values('chest-drop') as { date: string; amount: number }[]) daily[date] = (daily[date] ?? 0) + amount;

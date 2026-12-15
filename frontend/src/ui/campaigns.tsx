@@ -1,9 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { BODY_REFERENCE_KG, campaigns, campaignIds, EXAM_TARGET, WEIGHT_NOTE, type CampaignId } from '../content/game.ts';
+import { BODY_REFERENCE_KG, campaigns as builtInCampaigns, campaignIds, EXAM_TARGET, WEIGHT_NOTE, type CampaignId } from '../content/game.ts';
 import { behaviorLabels } from '../content/strings.ts';
-import { dailyPageTarget, dailyQuestions, levelProgress, campaignTitle, monthlyBoss, tally } from '../domain/engine.ts';
+import { dailyPageTarget, dailyQuestions, levelProgress, monthlyBoss, tally } from '../domain/engine.ts';
+import { activeCampaigns, identityTitle, type Campaign } from '../domain/campaigns.ts';
 import { enabled, makeId, type State } from '../domain/state.ts';
 import { formatDay } from '../domain/calendar.ts';
+import { categoryLabels } from '../content/customization.ts';
+import { CampaignEditor, CampaignGoals, newTask } from './campaign-editor.tsx';
 import { useGame } from './game-context.tsx';
 import { Empty, Field, Icon, IconTile, Meter, PageTitle, SectionTitle } from './primitives.tsx';
 
@@ -135,35 +138,97 @@ function Home() {
   </DetailCard>;
 }
 
+function CustomCampaignDetail({ campaign }: { campaign: Campaign }) {
+  const game = useGame();
+  const tasks = game.state.tasks.filter((task) => task.campaignId === campaign.id);
+  const taskProgress = tally(game.state.events, { metric: 'task', campaign: campaign.id }, { start: game.day, end: game.day });
+  return <div className="detail-grid">
+    <DetailCard title="Progresul de azi"><p className="stat-line"><strong>{taskProgress}</strong> misiuni bifate azi</p><p className="subtle">{campaign.why || 'Fiecare pas mic contează.'}</p>
+
+    </DetailCard>
+    <DetailCard title="Misiunile campaniei">
+      {!tasks.length && <Empty text="Adaugă o misiune ca să începi."/>}
+      {tasks.map((task) => <div className="list-item" key={task.id}><div><strong>{task.title}</strong><small>{task.durationMin} min</small></div><button className="button ghost small" onClick={() => game.setDialog({ kind: 'task', task })}>Editează</button></div>)}
+    </DetailCard>
+  </div>;
+}
+
 export function Campaigns({ initial, showMap }: { initial: CampaignId | null; showMap: (campaign: CampaignId) => void }) {
   const game = useGame();
   const [focus, setFocus] = useState<CampaignId | null>(initial);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Campaign | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState('');
   const { state, day } = game;
-  if (focus) {
-    const campaign = campaigns[focus];
-    return <><PageTitle title={campaign.name} description={campaign.goal}><button className="button ghost" onClick={() => setFocus(null)}><Icon name="back" size={17}/> Campanii</button></PageTitle>
+  const selected = focus ? state.campaigns.find((item) => item.id === focus) : undefined;
+  const changeStatus = (id: string, status: Campaign['status']) => game.commit((previous) => ({
+    ...previous, campaigns: previous.campaigns.map((item) => item.id === id ? { ...item, status } : item),
+    taskCampaignFilter: previous.taskCampaignFilter === id && status !== 'active' ? null : previous.taskCampaignFilter,
+  }));
+  const removeCampaign = (id: string) => game.commit((previous) => {
+    return {
+      ...previous, campaigns: previous.campaigns.filter((item) => item.id !== id),
+      tasks: previous.tasks.filter((task) => task.campaignId !== id),
+      taskCampaignFilter: previous.taskCampaignFilter === id ? null : previous.taskCampaignFilter,
+      activeSprint: previous.activeSprint?.campaign === id ? null : previous.activeSprint,
+    };
+  });
+  const moveCampaign = (id: string, direction: -1 | 1) => game.commit((previous) => {
+    const index = previous.campaigns.findIndex((item) => item.id === id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= previous.campaigns.length) return previous;
+    const campaigns = [...previous.campaigns];
+    [campaigns[index], campaigns[target]] = [campaigns[target], campaigns[index]];
+    return { ...previous, campaigns };
+  });
+  if (creating || editing) return <CampaignEditor key={editing?.id ?? 'new'} campaign={editing ?? undefined} close={(id) => { setCreating(false); setEditing(null); if (id) setFocus(id); }}/>;
+  if (selected) {
+    const builtinId = campaignIds.find((id) => id === selected.id);
+    const builtin = builtinId ? builtInCampaigns[builtinId] : undefined;
+    return <><PageTitle title={selected.name} description={selected.why || categoryLabels[selected.category]}><button className="button ghost" onClick={() => setFocus(null)}><Icon name="back" size={17}/> Campanii</button></PageTitle>
       <div className="group page-actions">
-        <button className="button primary" onClick={() => game.setDialog({ kind: 'task', task: { id: '', title: '', firstStep: '', campaignId: focus, durationMin: focus === 'home' ? 5 : 10, type: 'main', recurring: false, doneOn: null, skippedOn: null, skipCount: 0, split: false } })}><Icon name="plus" size={18}/> Adaugă o misiune</button>
-        {enabled(state, 'story') && <button className="button secondary" onClick={() => showMap(focus)}><Icon name="map" size={18}/> {campaign.region}</button>}
+        {selected.status === 'active' && <button className="button primary" onClick={() => game.setDialog({ kind: 'task', task: newTask(selected.id) })}><Icon name="plus" size={18}/> Adaugă o misiune</button>}
+        <button className="button secondary" onClick={() => setEditing(selected)}>Editează campania</button>
+        {enabled(state, 'story') && <button className="button secondary" onClick={() => showMap(selected.id)}><Icon name="map" size={18}/> {builtin?.region ?? 'Deschide harta'}</button>}
       </div>
-      {focus === 'study' ? <Study/> : focus === 'reading' ? <Reading/> : focus === 'body' ? <Body/> : <Home/>}
+      {selected.status !== 'active' && <p className="mini-note">Campania este {selected.status === 'paused' ? 'în pauză' : 'arhivată'}; sarcinile ei nu apar pe lista de azi.</p>}
+      {builtinId === 'study' ? <Study/> : builtinId === 'reading' ? <Reading/> : builtinId === 'body' ? <Body/> : builtinId === 'home' ? <Home/> : <CustomCampaignDetail campaign={selected}/>}
+      <CampaignGoals campaign={selected}/>
     </>;
   }
-  const progress = {
-    study: `${tally(state.events, { metric: 'questions' }, { start: day, end: day })} grile azi`,
-    reading: `${state.book.page} / ${state.book.total} pagini · ${state.book.name}`,
-    body: `${tally(state.events, { metric: 'behavior' }, { start: day, end: day })} gesturi de grijă azi`,
-    home: `${tally(state.events, { metric: 'task', campaign: 'home' }, { start: day, end: day })} micro-misiuni azi`,
-  };
-  return <><PageTitle title="Campanii" description="Patru direcții pentru lucrurile care contează."/><div className="campaign-grid">
-    {campaignIds.map((id) => {
-      const item = campaigns[id];
-      const level = levelProgress(state.campaignXp[id]);
-      return <button className="panel campaign-card" key={id} data-tour-target={id === 'study' ? 'campaigns' : undefined} onClick={() => setFocus(id)}>
-        <div className="side-heading"><IconTile name={item.icon} color={item.color}/><div><h2>{item.name}</h2><p>{item.goal}</p></div><Icon name="chevron"/></div>
-        {enabled(state, 'xp') && <><div className="meter-label"><span>Nivel {level.level} · {campaignTitle(id, level.level)}</span><strong>{level.current}/{level.required} XP</strong></div><Meter value={level.current} max={level.required} label={`Experiență ${item.name}`} color={item.color}/></>}
-        <p className="campaign-progress">{progress[id]}</p>
-      </button>;
+  const list = state.campaigns;
+  const available = activeCampaigns(state);
+  return <><PageTitle title="Campanii" description="Creează-ți propriile direcții pentru lucrurile care contează.">
+    <button className="button primary" onClick={() => { setCreating(true); setEditing(null); }}><Icon name="plus" size={17}/> Creează campanie</button>
+  </PageTitle>
+  {!list.length ? <Empty text="Nu ai campanii încă. Creează una nouă sau alege un model de pornire."/> : <div className="campaign-grid">
+    {list.map((item, index) => {
+      const level = levelProgress(state.campaignXp[item.id] ?? 0);
+      const tasks = state.tasks.filter((task) => task.campaignId === item.id);
+      const completed = tally(state.events, { metric: 'task', campaign: item.id }, { start: day, end: day });
+      return <article className="panel campaign-card" key={item.id}>
+        <button className="region-heading" type="button" onClick={() => setFocus(item.id)}>
+          <IconTile name={item.icon} color={item.color}/><span><strong>{item.name}</strong><small>{item.why || categoryLabels[item.category]}</small></span><Icon name="chevron"/>
+        </button>
+        <p className="campaign-progress">{completed} misiuni azi · {tasks.length} în total · {categoryLabels[item.category]}{item.deadline ? ` · termen ${formatDay(item.deadline)}` : ''}</p>
+        {enabled(state, 'xp') && <><div className="meter-label"><span>Nivel {level.level} · {identityTitle(item, level.level)}</span><strong>{level.current}/{level.required} XP</strong></div><Meter value={level.current} max={level.required} label={`Experiență ${item.name}`} color={item.color}/></>}
+        <div className="group page-actions">
+          <button className="button ghost small" onClick={() => setEditing(item)}>Editează</button>
+          {item.status === 'active' ? <button className="button ghost small" onClick={() => changeStatus(item.id, 'paused')}>Pune pe pauză</button>
+            : <button className="button ghost small" onClick={() => changeStatus(item.id, 'active')}>Reactivează</button>}
+          {item.status === 'archived' ? <button className="button ghost small" onClick={() => changeStatus(item.id, 'active')}>Scoate din arhivă</button>
+            : <button className="button ghost small" onClick={() => changeStatus(item.id, 'archived')}>Arhivează</button>}
+          <button className="button ghost small" aria-label="Mută campania mai sus" disabled={index === 0} onClick={() => moveCampaign(item.id, -1)}>↑</button>
+          <button className="button ghost small" aria-label="Mută campania mai jos" disabled={index === list.length - 1} onClick={() => moveCampaign(item.id, 1)}>↓</button>
+          <button className="button ghost small" disabled={state.activeSprint?.campaign === item.id} onClick={() => {
+            if (confirmDelete === item.id) { removeCampaign(item.id); setConfirmDelete(''); }
+            else setConfirmDelete(item.id);
+          }}>{confirmDelete === item.id ? 'Confirmă ștergerea' : 'Șterge'}</button>
+        </div>
+        {confirmDelete === item.id && <p className="mini-note" role="alert">Ștergerea elimină campania și sarcinile ei. Progresul vechi rămâne în istoricul de activități.</p>}
+      </article>;
     })}
-  </div></>;
+  </div>}
+  {!available.length && <p className="mini-note">Toate campaniile sunt în pauză sau arhivate. Reactivează una ca să adaugi misiuni.</p>}
+  </>;
 }

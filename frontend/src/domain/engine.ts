@@ -1,9 +1,11 @@
 import { baseAchievements } from '../content/achievements.ts';
 import { stickers } from '../content/stickers.ts';
-import { campaignIds, campaigns, GAME, PRESEASON_START, rarities, rarityWeights } from '../content/game.ts';
+import { GAME, PRESEASON_START, rarities, rarityWeights } from '../content/game.ts';
 import { addDays, dayNumber, daysBetween, isWindDown, weekStart } from './calendar.ts';
 import { type Loot, type Quest, type SeasonDefinition } from '../content/seasons/schema.ts';
 import { allSeasons, getSeason } from './seasons.ts';
+import { campaignFor, goalProgress, isBodyCampaign, taskDue, taskPattern } from './campaigns.ts';
+import { sprintRewards } from './sprint.ts';
 import { enabled, makeId, type ActionEvent, type Chest, type SprintLength, type State, type Task } from './state.ts';
 
 export interface Context { day: string; time: string; now: number }
@@ -25,14 +27,12 @@ export function levelProgress(xp: number) {
 }
 
 export const globalXp = (state: State) => sum(Object.values(state.campaignXp));
-export const campaignTitle = (campaign: keyof State['campaignXp'], level: number) =>
-  campaigns[campaign].titles[GAME.titleLevels.filter((threshold) => threshold <= level).length - 1];
 export const comboMultiplier = (count: number) => Math.min(GAME.comboMax, 1 + Math.max(0, count - 1) * GAME.comboStep);
 export const currentCombo = (state: State, now: number) =>
   (state.combo.pausedAt ?? now) - state.combo.lastAt <= GAME.comboWindowMs ? state.combo.count : 0;
 export const dailyPageTarget = (book: State['book'], date: string) =>
   Math.ceil((book.total - book.page) / Math.max(1, daysBetween(date, addDays(book.start, 6)) + 1));
-export const done = (task: Task, date: string) => Boolean(task.doneOn && (!task.recurring || task.doneOn === date));
+export const done = (task: Task, date: string) => Boolean(task.doneOn && (taskPattern(task).type === 'once' || task.doneOn === date));
 export const shouldSplit = (task: Task) => task.skipCount >= 3 && !task.split;
 export const comebackDue = (lastVisit: string | null, date: string) => Boolean(lastVisit && daysBetween(lastVisit, date) >= GAME.comebackAfterDays);
 
@@ -54,14 +54,18 @@ export function recommendedSprint(state: State, day: string): SprintLength {
   return recent.length >= 2 && sum(focused.map((entry) => entry.amount)) / recent.length >= 18 ? 25 : 10;
 }
 
+export const dueTasks = (state: State, day: string) => state.tasks.filter((task) =>
+  taskDue(state, task, day) && (!state.taskCampaignFilter || task.campaignId === state.taskCampaignFilter));
+
 export function visibleTasks(state: State, day: string) {
-  const available = state.tasks.filter((task) => (!task.doneOn || task.recurring || task.doneOn === day) && (task.skippedOn !== day || done(task, day)));
+  const available = dueTasks(state, day);
   if (state.settings.plain) return { main: available.filter((task) => task.type === 'main'), bonus: available.filter((task) => task.type === 'bonus') };
   if (state.badDays.includes(day)) {
     const water = available.find((task) => task.id === 'apa') ?? { id: 'apa', title: 'Bea un pahar cu apă', firstStep: 'Umple paharul', campaignId: 'body', durationMin: 2, type: 'bonus', recurring: true, doneOn: null, skippedOn: null, skipCount: 0, split: false } satisfies Task;
     const small = available.filter((task) => task.id !== 'apa' && task.durationMin <= 10).slice(0, 2);
     const fallback = available.find((task) => task.id !== 'apa' && task.firstStep) ?? available.find((task) => task.id !== 'apa');
-    return { main: small.length || !fallback ? small : [{ ...fallback, tinyStep: true as const, title: fallback.firstStep || `Începe misiunea „${fallback.title}”`, firstStep: '', durationMin: 2 }], bonus: [water] };
+    const showWater = !state.taskCampaignFilter || state.taskCampaignFilter === water.campaignId;
+    return { main: small.length || !fallback ? small : [{ ...fallback, tinyStep: true as const, title: fallback.firstStep || `Începe misiunea „${fallback.title}”`, firstStep: '', durationMin: 2 }], bonus: showWater ? [water] : [] };
   }
   return { main: available.filter((task) => task.type === 'main').slice(0, 3), bonus: available.filter((task) => task.type === 'bonus').slice(0, 2) };
 }
@@ -131,8 +135,8 @@ export function getQuests(state: State, day: string) {
   const selectors = Math.abs(dayNumber(day));
   const rotating = Array.from({ length: 3 }, (_, index) => pool[(selectors + index * 3) % pool.length]);
   const focus = state.challengeFocus[day] ?? visibleTasks(state, day).main[0]?.campaignId;
-  const campaign = campaignIds.find((item) => item === focus);
-  const taskQuest = campaign ? { id: `daily-${campaign}`, name: `Un pas în ${campaigns[campaign].name}`, detail: 'Bifează o misiune din campanie.', metric: 'task' as const, target: 1, campaign } : regular[0];
+  const campaign = focus && campaignFor(state, focus).status === 'active' ? focus : undefined;
+  const taskQuest = campaign ? { id: `daily-${campaign}`, name: `Un pas în ${campaignFor(state, campaign).name}`, detail: 'Bifează o misiune din campanie.', metric: 'task' as const, target: 1, campaign } : regular[0];
   const daily = season.phase === 'preseason' ? tutorial : [taskQuest, ...rotating.slice(0, 2)];
   const phaseStart = season.active?.startDate;
   const weekIndex = phaseStart ? Math.floor(daysBetween(phaseStart, day) / 7) : 0;
@@ -206,7 +210,7 @@ export function openChest(state: State, id: string, context: Context) {
   if (chest.kind === 'cosmetic' && typeof chest.value === 'string') next.inventory = [...new Set([...state.inventory, chest.value])];
   if (chest.kind === 'xp' && typeof chest.value === 'number') {
     const campaign = chest.campaign ?? 'study';
-    next.campaignXp = { ...state.campaignXp, [campaign]: state.campaignXp[campaign] + chest.value };
+    next.campaignXp = { ...state.campaignXp, [campaign]: (state.campaignXp[campaign] ?? 0) + chest.value };
   }
   if (chest.kind === 'scroll' && typeof chest.value === 'number') next.scrollCredit += chest.value;
   return next;
@@ -214,17 +218,31 @@ export function openChest(state: State, id: string, context: Context) {
 
 export interface LogAction {
   id?: string;
-  metric: 'task' | 'sprint' | 'pages' | 'questions' | 'behavior' | 'mock';
+  metric: 'task' | 'sprint' | 'pages' | 'questions' | 'behavior' | 'mock' | 'progress';
   amount: number;
   campaign: keyof State['campaignXp'];
   detail?: 'walk' | 'water' | 'cook' | 'sleep';
   fullSprint?: boolean;
+  taskId?: string;
+  goalId?: string;
+  milestoneId?: string;
+  value?: number;
 }
 
 export function logAction(state: State, action: LogAction, context: Context, random = Math.random) {
   if (!Number.isInteger(action.amount) || action.amount < 0 || (action.amount === 0 && action.metric !== 'mock')) return state;
   const id = action.id ?? makeId();
   if (state.events.some((event) => event.id === id)) return state;
+  if (action.metric === 'progress') {
+    const campaign = state.campaigns.find((item) => item.id === action.campaign && item.status === 'active');
+    const goal = campaign?.goals.find((item) => item.id === action.goalId);
+    if (!campaign || !goal || (isBodyCampaign(campaign) && !['habit', 'milestones'].includes(goal.type))) return state;
+    if (goal.type === 'milestones') {
+      if (!goal.milestones.some((item) => item.id === action.milestoneId) || goalProgress(state, campaign, goal, context.day).done.has(action.milestoneId!)) return state;
+    } else if (action.value === undefined || !Number.isFinite(action.value) || Math.abs(action.value) > 10_000_000
+      || (goal.type === 'cumulative' && action.value <= 0) || (goal.type === 'habit' && action.value !== 1)
+      || (goal.type === 'score' && action.value < 0) || goal.type === 'time') return state;
+  }
   const season = getSeason(context.day);
   const practice = season.phase === 'preseason';
   const evening = isWindDown(context.time, state.settings.windDown);
@@ -232,26 +250,28 @@ export function logAction(state: State, action: LogAction, context: Context, ran
   const focus = action.metric === 'sprint' ? action.amount : 0;
   const chained = action.metric === 'task' || action.metric === 'sprint';
   const combo = chained && enabled(state, 'combo') ? currentCombo(state, context.now) + 1 : state.combo.count;
-  const xpBase = action.metric === 'sprint' ? Math.min(focus, 25) * GAME.xp.sprintPerMinute : GAME.xp[action.metric];
+  const rewards = sprintRewards(focus, state.settings.scrollPerSprint / 25);
+  const xpBase = action.metric === 'sprint' ? rewards.xp : action.metric === 'progress' ? GAME.xp.behavior : GAME.xp[action.metric];
   const gained = enabled(state, 'xp') ? Math.round(xpBase * (enabled(state, 'combo') && chained ? comboMultiplier(combo) : 1) * (practice ? GAME.xp.preseasonFactor : 1)) : 0;
   const event: ActionEvent = {
     id, date: context.day, metric: action.metric, amount: ['pages', 'questions'].includes(action.metric) ? action.amount : 1,
     campaign: action.campaign, xp: gained, eligible, practice, score: action.metric === 'mock' ? action.amount : undefined,
     bossScore: action.metric === 'mock' && eligible && enabled(state, 'boss') && !practice ? action.amount : undefined,
+    taskId: action.taskId, goalId: action.goalId, milestoneId: action.milestoneId, value: action.value,
   };
   const events = [...state.events, event];
   if (focus) events.push({ ...event, id: `${id}-focus`, metric: 'focus', amount: focus, xp: 0, bossFocus: eligible && enabled(state, 'boss') && !practice ? focus : 0 });
   if (action.detail) {
     if (action.metric !== 'behavior') events.push({ ...event, id: `${id}-behavior`, metric: 'behavior', amount: 1, xp: 0, campaign: 'body' });
-    events.push({ ...event, id: `${id}-${action.detail}`, metric: action.detail, amount: 1, xp: 0, campaign: 'body' });
+    events.push({ ...event, id: `${id}-${action.detail}`, metric: action.detail, amount: 1, xp: 0, campaign: action.metric === 'behavior' ? action.campaign : 'body' });
   }
   let next: State = {
     ...state, events, lastAction: context.day,
     challengeFocus: state.challengeFocus[context.day] ? state.challengeFocus : { ...state.challengeFocus, [context.day]: visibleTasks(state, context.day).main[0]?.campaignId ?? action.campaign },
-    campaignXp: { ...state.campaignXp, [action.campaign]: state.campaignXp[action.campaign] + gained },
+    campaignXp: { ...state.campaignXp, [action.campaign]: (state.campaignXp[action.campaign] ?? 0) + gained },
     combo: chained && enabled(state, 'combo') ? { count: combo, lastAt: context.now, pausedAt: null } : state.combo,
   };
-  if (action.metric === 'sprint' && action.fullSprint && action.amount >= 25 && enabled(state, 'scroll')) next.scrollCredit += state.settings.scrollPerSprint;
+  if (focus && enabled(state, 'scroll')) next.scrollCredit += rewards.scroll;
   if (eligible && enabled(state, 'boss') && !practice) {
     const boss = bossStatus(next, context.day);
     const mock = monthlyBoss(next, context.day);
@@ -272,7 +292,8 @@ export function logAction(state: State, action: LogAction, context: Context, ran
     const withChest = earnChest(next, context, 'comeback', random, action.campaign);
     if (withChest !== next) next = { ...withChest, comeback: null };
   }
-  if (!practice && (action.metric === 'sprint' || (action.metric === 'task' && random() < GAME.taskChestChance))) {
+  if (!practice && (action.metric === 'sprint' || action.metric === 'task')
+    && (action.metric === 'sprint' && rewards.chestChance >= 1 || random() < (action.metric === 'sprint' ? rewards.chestChance : GAME.taskChestChance))) {
     next = earnChest(next, context, action.metric, random, action.campaign);
   }
   if (eligible && enabled(state, 'quests')) {

@@ -1,18 +1,18 @@
 import { z } from 'zod';
-import { campaignIds, GAME, mechanicsLabels, rarities, TIME_ZONE, type CampaignId } from '../content/game.ts';
+import { GAME, mechanicsLabels, rarities, TIME_ZONE, type CampaignId } from '../content/game.ts';
 import { localClock, validDay } from './calendar.ts';
+import { campaignId as campaign, campaignSchema, defaultCampaigns, repeatSchema } from './campaigns.ts';
 import { metrics, slots } from '../content/seasons/schema.ts';
 import { tourStepIds } from '../content/tour.ts';
 
 const text = z.string().trim().min(1).max(200);
 const day = z.string().refine(validDay);
 const count = z.number().int().nonnegative().max(10_000_000);
-const campaign = z.enum(campaignIds);
 const id = z.string().min(1).max(140);
 const taskType = z.enum(['main', 'bonus']);
 const task = z.object({
-  id, title: text, firstStep: z.string().max(200), campaignId: campaign, durationMin: z.number().int().min(1).max(180),
-  type: taskType, recurring: z.boolean(), doneOn: day.nullable(), skippedOn: day.nullable(), skipCount: count, split: z.boolean(),
+  id, title: text, firstStep: z.string().max(200), campaignId: campaign, durationMin: z.number().int().min(1).max(240),
+  type: taskType, recurring: z.boolean(), repeat: repeatSchema.optional(), doneOn: day.nullable(), skippedOn: day.nullable(), skipCount: count, split: z.boolean(),
 });
 const namedItem = z.object({ id, name: text });
 const mechanicalDefaults = Object.fromEntries(Object.keys(mechanicsLabels).map((key) => [key, true])) as Record<keyof typeof mechanicsLabels, boolean>;
@@ -34,16 +34,27 @@ const settings = z.object({
   override: z.string().refine((value) => !value || (validDay(value.slice(0, 10)) && value.length === 16 && value[10] === 'T' && time.safeParse(value.slice(11)).success)),
   examDate: z.union([z.literal(''), day]), questionGoal: count,
   scrollPerSprint: z.number().int().min(0).max(60), chestCap: z.number().int().min(1).max(20),
-  timezone: timezoneSchema.default(TIME_ZONE),
+  timezone: timezoneSchema.default(TIME_ZONE), recentDurations: z.array(z.number().int().min(1).max(240)).max(4).default([]),
 });
 const event = z.object({
   id, date: day, metric: z.enum(metrics), amount: count, campaign: campaign.optional(),
   xp: count, practice: z.boolean(), bossFocus: count.optional(), bossScore: count.optional(), eligible: z.boolean(), score: count.optional(),
+  taskId: id.optional(), goalId: campaign.optional(), milestoneId: campaign.optional(),
+  value: z.number().finite().min(-10_000_000).max(10_000_000).optional(),
 });
-const sprint = z.object({
-  id, taskId: id.or(z.literal('')), campaign, title: text, duration: z.union([z.literal(10), z.literal(25)]),
+const sprintFields = { id, taskId: id.or(z.literal('')), campaign, title: text };
+const modernSprint = z.object({
+  ...sprintFields, duration: z.number().int().min(1).max(240).nullable(), elapsedMs: z.number().int().nonnegative(),
+  startedAt: z.number().int().nonnegative().nullable(),
+});
+const legacySprint = z.object({
+  ...sprintFields, duration: z.union([z.literal(10), z.literal(25)]),
   remaining: count, endAt: z.number().nonnegative().nullable(),
-});
+}).transform(({ remaining, endAt, duration, ...fields }) => ({
+  ...fields, duration, elapsedMs: Math.max(0, duration * 60 - remaining) * 1000,
+  startedAt: endAt === null ? null : Math.max(0, Math.round(endAt - remaining * 1000)),
+}));
+const sprint = z.union([modernSprint, legacySprint]);
 const chest = z.object({
   id, name: text, rarity: z.enum(rarities), reason: z.enum(['sprint', 'task', 'comeback', 'boss', 'mock', 'dev']),
   seasonId: id.optional(), campaign: campaign.optional(), kind: z.enum(['xp', 'scroll', 'cosmetic', 'reward', 'keepsake']), value: z.union([count, id]),
@@ -53,7 +64,7 @@ const checkin = z.object({ date: day, minutes: z.number().int().min(0).max(720) 
 const feedback = z.object({ date: day, adjustment: z.enum(['less', 'more', 'theme']), note: z.string().max(500) });
 export const stateSchema = z.object({
   version: z.literal(2),
-  tasks: z.array(task), rewards: z.array(namedItem), alternatives: z.array(namedItem), settings,
+  campaigns: z.array(campaignSchema).default(defaultCampaigns), tasks: z.array(task), rewards: z.array(namedItem), alternatives: z.array(namedItem), settings,
   events: z.array(event), campaignXp: z.record(campaign, count), inventory: z.array(id), equipped: z.partialRecord(z.enum(slots), id),
   achievements: z.array(id), titles: z.array(text), openedScenes: z.array(id),
   scrollCredit: count, checkins: z.array(checkin), book, bookHistory: z.array(book),
@@ -67,6 +78,7 @@ export const stateSchema = z.object({
   tourStep: z.enum(tourStepIds).nullable().default(null),
   feedback: z.array(feedback),
   extensions: z.object({ localReminderWindows: z.array(z.object({ start: time, end: time })), presenceOptIn: z.boolean() }),
+  taskCampaignFilter: campaign.nullable().default(null),
 });
 
 export type State = z.infer<typeof stateSchema>;
@@ -75,12 +87,12 @@ export type Task = State['tasks'][number];
 export type ActionEvent = State['events'][number];
 export type Chest = State['pendingChests'][number];
 export type SprintSession = NonNullable<State['activeSprint']>;
-export type SprintLength = SprintSession['duration'];
+export type SprintLength = NonNullable<SprintSession['duration']>;
 
 export const defaultSettings: Settings = {
   name: 'Lumi', style: 'fox', color: 'lavender', sound: false, haptics: false, messages: 'all', theme: 'auto',
   weight: false, windDown: GAME.windDown, plain: false, dev: false, mechanics: mechanicalDefaults,
-  override: '', examDate: '', questionGoal: 0, scrollPerSprint: GAME.scrollCredit, chestCap: GAME.chestCap, timezone: TIME_ZONE,
+  override: '', examDate: '', questionGoal: 0, scrollPerSprint: GAME.scrollCredit, chestCap: GAME.chestCap, timezone: TIME_ZONE, recentDurations: [],
 };
 
 const sampleTasks: [string, string, string, CampaignId, number, Task['type']][] = [
@@ -94,6 +106,7 @@ const sampleTasks: [string, string, string, CampaignId, number, Task['type']][] 
 export function seedState(date = localClock().day): State {
   return {
     version: 2,
+    campaigns: defaultCampaigns(), taskCampaignFilter: null,
     tasks: sampleTasks.map(([id, title, firstStep, campaignId, durationMin, type]) =>
       ({ id, title, firstStep, campaignId, durationMin, type, recurring: true, doneOn: null, skippedOn: null, skipCount: 0, split: false })),
     rewards: ['O cafea bună', 'Un episod preferat', 'O plimbare în voie', '10 minute de scroll', 'O gustare care îmi place'].map((name, index) => ({ id: `reward-${index}`, name })),

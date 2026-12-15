@@ -7,6 +7,7 @@ import { getSeason } from '../domain/seasons.ts';
 import { messages, navigation, type Route } from '../content/strings.ts';
 import type { Situation } from '../content/seasons/schema.ts';
 import { tourSteps } from '../content/tour.ts';
+import { taskPattern } from '../domain/campaigns.ts';
 
 export interface GameStore {
   read: typeof readSave;
@@ -158,10 +159,10 @@ function useGameState(store?: GameStore) {
 
   function completeTask(task: Task, tiny = false) {
     const saved = current.current.state.tasks.find((item) => item.id === task.id);
-    if (saved?.doneOn && (!saved.recurring || saved.doneOn === day)) return;
+    if (saved?.doneOn && (taskPattern(saved).type === 'once' || saved.doneOn === day)) return;
     const variantKey = tiny ? `tiny-${task.id}-${day}` : `task-${task.id}-${day}`;
     if (current.current.state.events.some((event) => event.id === variantKey)) return;
-    record({ id: variantKey, metric: 'task', amount: 1, campaign: task.campaignId, detail: task.id === 'apa' ? 'water' : undefined },
+    record({ id: variantKey, metric: 'task', amount: 1, taskId: tiny ? undefined : task.id, campaign: task.campaignId, detail: task.id === 'apa' ? 'water' : undefined },
       tiny ? 'Primul pas e bifat!' : 'Misiune bifată!', (previous) => {
         if (tiny) return previous;
         const updated = { ...(saved ?? task), doneOn: day, skippedOn: null, skipCount: 0 };
@@ -173,7 +174,7 @@ function useGameState(store?: GameStore) {
   function splitTask(task: Task) {
     const tiny: Task = {
       ...task, id: makeId(), title: task.firstStep || `Două minute pentru: ${task.title}`.slice(0, 200),
-      firstStep: '', durationMin: 2, doneOn: null, skippedOn: null, split: true, recurring: false, skipCount: 0,
+      firstStep: '', durationMin: 2, doneOn: null, skippedOn: null, split: true, recurring: false, repeat: { type: 'once' }, skipCount: 0,
     };
     commit((previous) => ({
       ...previous,

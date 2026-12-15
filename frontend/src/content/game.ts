@@ -1,5 +1,5 @@
 export const campaignIds = ['study', 'reading', 'body', 'home'] as const;
-export type CampaignId = typeof campaignIds[number];
+export type CampaignId = string;
 
 export const APP_NAME = 'Diana Quest';
 export const TIME_ZONE = 'Europe/Bucharest';
@@ -33,7 +33,8 @@ export const GAME = {
   titleLevels: [1, 4, 8],
   scrollCredit: 10,
   windDown: '23:00',
-  sprintLengths: [10, 25],
+  sprintLengths: [5, 10, 15, 25, 45, 60],
+  sprint: { minimum: 1, maximum: 240, minXp: 8, xpPerMinute: 1, minimumChestChance: 0.2, fullChanceMinutes: 25, minimumScrollMinutes: 3 },
 } as const;
 
 export const rarities = ['common', 'uncommon', 'rare', 'legendary'] as const;
