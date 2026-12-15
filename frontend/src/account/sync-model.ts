@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { localClock } from '../domain/calendar.ts';
+import { defaultCampaigns } from '../domain/campaigns.ts';
 import { makeId, seedState, stateSchema, type State } from '../domain/state.ts';
 
 const ordered = {
@@ -14,6 +15,7 @@ const byDate = { checkin: 'checkins', weight: 'weights', feedback: 'feedback' } 
 const profile = ['book', 'onboarding', 'tourStep', 'visited', 'lastAction', 'comeback', 'equipped', 'combo', 'activeSprint', 'extensions', 'taskCampaignFilter'] as const;
 const ledger = ['event', 'xp', 'scroll-credit', 'chest-drop'] as const;
 const skipSettings = new Set(['dev', 'override']);
+const campaignsInitializedId = 'campaignsInitialized';
 
 const kind = z.enum([...Object.keys(ordered), ...Object.keys(sets), ...Object.keys(byDate),
   ...ledger, 'challenge-focus', 'setting', 'profile']);
@@ -41,7 +43,7 @@ export function accountSeed(demo: boolean, timezone: string): State {
   state.settings.timezone = timezone;
   if (demo) return state;
   return {
-    ...state, tasks: [], rewards: [], mockExams: [],
+    ...state, campaigns: [], campaignXp: {}, tasks: [], rewards: [], mockExams: [],
     book: { id: 'initial-book', name: 'Cartea mea', total: 1, page: 0, start: date },
   };
 }
@@ -60,6 +62,7 @@ function mutableRecords(state: State) {
   for (const [date, campaign] of Object.entries(state.challengeFocus)) add('challenge-focus', date, campaign);
   for (const [field, value] of Object.entries(state.settings)) if (!skipSettings.has(field)) add('setting', field, value);
   for (const field of profile) add('profile', field, state[field]);
+  add('profile', campaignsInitializedId, true);
   return entries;
 }
 
@@ -123,9 +126,15 @@ export function project(cache: SyncCache, seed: State): State {
   for (const [kind, field] of Object.entries(ordered)) {
     const entries = values(kind) as { item: unknown; order: number }[];
     if (kind === 'campaign') {
-      seed.campaigns.forEach((item, order) => {
-        if (!records.has(keyFor({ kind, id: item.id }))) entries.push({ item, order });
-      });
+      const hasCampaignRecords = [...records.values()].some((item) => item.kind === kind);
+      const explicitlyInitialized = records.has(keyFor({ kind: 'profile', id: campaignsInitializedId }));
+      if (!hasCampaignRecords && !explicitlyInitialized) {
+        defaultCampaigns().forEach((item, order) => entries.push({ item, order }));
+      } else {
+        seed.campaigns.forEach((item, order) => {
+          if (!records.has(keyFor({ kind, id: item.id }))) entries.push({ item, order });
+        });
+      }
     }
     if (entries.length || [...records.values()].some((item) => item.kind === kind)) {
       next[field] = entries.sort((a, b) => a.order - b.order).map((item) => item.item);

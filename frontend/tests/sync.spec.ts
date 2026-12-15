@@ -58,6 +58,19 @@ test('Projects structured records and appends exactly one XP fact per real actio
   expect(restored).toEqual(finished);
 });
 
+test('New accounts start without campaigns while legacy accounts retain their defaults', () => {
+  const fresh = seed();
+  expect(fresh.campaigns).toEqual([]);
+  expect(toMutations(null, fresh).some((item) => item.kind === 'campaign')).toBe(false);
+  expect(accountSeed(true, user.timezone).campaigns).toHaveLength(4);
+
+  const oldRecords = toMutations(null, accountSeed(true, user.timezone))
+    .filter((item) => item.kind !== 'campaign' && !(item.kind === 'profile' && item.id === 'campaignsInitialized'))
+    .map((item, index) => ({ ...item, revision: index + 1, updatedAt: '2027-01-03T10:00:00Z' }));
+  const legacy = project({ ...empty(), initialized: true, records: oldRecords }, fresh);
+  expect(legacy.campaigns.map((campaign) => campaign.id)).toEqual(['study', 'reading', 'body', 'home']);
+});
+
 test('An offline write survives a reload, retries lost responses and reaches a second device', async () => {
   const remote = server();
   const firstBrowser = memory();
