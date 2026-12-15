@@ -31,8 +31,8 @@ export const messages: Record<Situation, string[]> = {
 };
 
 export const behaviorLabels = { water: 'Apă', walk: 'Plimbare', cook: 'Gătit acasă', sleep: 'Grijă pentru somn' };
-export const styleLabels = { fox: 'Vulpe', cat: 'Pisică', bear: 'Ursuleț', bunny: 'Iepuraș' };
-export const colorLabels = { lavender: 'Lavandă', blue: 'Albastru', peach: 'Piersică', mint: 'Mentă' };
+export const styleLabels = { fox: 'Vulpe', cat: 'Pisică', bear: 'Ursuleț', bunny: 'Iepuraș', raccoon: 'Raton', owl: 'Bufniță', panda: 'Panda', penguin: 'Pinguin' };
+export const colorLabels = { lavender: 'Lavandă', blue: 'Albastru', peach: 'Piersică', mint: 'Mentă', sun: 'Miere', rose: 'Trandafir', teal: 'Turcoaz', cocoa: 'Cacao' };
 export const slotLabels = { hat: 'Căciulă', scarf: 'Fular', background: 'Fundal', outfit: 'Ținută' };
 export const storageMessages = {
   blocked: 'Safari nu a putut salva în acest moment. Poți exporta progresul din Setări.',

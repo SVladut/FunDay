@@ -138,6 +138,14 @@ test('empty, blocked, invalid and migrated storage are safe', () => {
   let payload: string | null = null;
   const storage = { getItem: () => payload, setItem: (_key: string, value: string) => { payload = value; } };
   assert.equal(readSave(storage).issue, null);
+  const legacyCurrent = JSON.parse(JSON.stringify(fresh()));
+  delete legacyCurrent.tourStep;
+  legacyCurrent.onboarding = true;
+  legacyCurrent.settings.style = 'cat';
+  const adapted = migrate(legacyCurrent);
+  assert.equal(adapted.tourStep, null);
+  assert.equal(adapted.onboarding, true);
+  assert.equal(adapted.settings.style, 'cat');
   const old = { version: 1, campaignXp: { study: 99, reading: 4, body: 3, home: 2 }, inventory: ['s01-star-hat'], settings: { name: 'Fulg' } };
   const moved = migrate(old);
   assert.equal(moved.campaignXp.study, 99);

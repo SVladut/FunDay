@@ -24,7 +24,7 @@ export function StoryMap({ region }: { region: CampaignId | null }) {
       const campaign = campaigns[id];
       const level = levelProgress(state.campaignXp[id]).level;
       const chapters = chapterSeason?.chapters.filter((item) => item.campaign === id) ?? [];
-      return <section className={`panel region-card ${selected === id ? 'chosen' : ''}`} key={id}>
+      return <section className={`panel region-card ${selected === id ? 'chosen' : ''}`} data-tour-target={id === 'study' ? 'story' : undefined} key={id}>
         <button className="region-heading" type="button" aria-expanded={selected === id} onClick={() => setSelected(selected === id ? null : id)}>
           <IconTile name={campaign.icon} color={campaign.color}/><span><strong>{campaign.region}</strong><small>{campaign.name}</small></span><Icon name="chevron" size={18}/>
         </button>
@@ -54,7 +54,7 @@ export function Collection() {
   const owned = state.inventory.filter((item) => available.some((cosmetic) => cosmetic.id === item) || stickers.some((sticker) => sticker.id === item)).length + state.achievements.length;
   if (!enabled(state, 'collection')) return <><PageTitle title="Colecție"/><Empty text="Colecția poate fi activată din Setări."/></>;
   return <><PageTitle title="Colecție" description="Lucrurile câștigate rămân ale tale, sezon după sezon."/>
-    <section className="panel detail-card collection-overview">
+    <section className="panel detail-card collection-overview" data-tour-target="collection">
       <IconTile name="collection" color="gold"/><div><h2>Albumul tău</h2><p>{owned} / {Math.max(total, owned)} piese și realizări</p></div>
       <div className="collection-meter"><strong>{total ? Math.min(100, Math.round(owned / total * 100)) : 0}%</strong><Meter value={owned} max={Math.max(total, owned)} label="Album completat" color="gold"/></div>
     </section>
@@ -103,7 +103,7 @@ function NamedEditor({ kind }: { kind: 'rewards' | 'alternatives' }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [value, setValue] = useState('');
   const rewards = kind === 'rewards';
-  return <section className="panel detail-card stack">
+  return <section className="panel detail-card stack" data-tour-target={rewards ? 'rewards' : undefined}>
     <SectionTitle title={rewards ? 'Meniul tău' : 'Alternative de 2 minute'} icon={rewards ? 'gift' : 'sparkle'}/>
     {game.state[kind].map((item) => <div className="list-item" key={item.id}>
       {editing === item.id ? <form className="inline-form flex-grow" onSubmit={(event) => {
@@ -169,7 +169,7 @@ export function Week() {
   const [minutes, setMinutes] = useState(saved ?? 30);
   return <><PageTitle title="Săptămâna ta" description={`${formatDay(start, { day: 'numeric', month: 'long' })} – ${formatDay(addDays(start, 6), { day: 'numeric', month: 'long' })}`}/>
     <div className="detail-grid">
-      <section className="panel detail-card stack"><SectionTitle title="Ce ai făcut până acum" icon="chart"/><Recap start={start} end={addDays(start, 6)}/>
+      <section className="panel detail-card stack" data-tour-target="review"><SectionTitle title="Ce ai făcut până acum" icon="chart"/><Recap start={start} end={addDays(start, 6)}/>
         {enabled(state, 'boss') && <p className="mini-note"><Icon name="snow" size={16}/>{boss.won ? 'Scrollzilla și-a luat o pauză.' : `Scrollzilla · ${boss.remaining} din ${boss.max} energie. La început de săptămână revine cu bateriile pline.`}</p>}
         {enabled(state, 'consistency') && <p className="mini-note"><Icon name="zap" size={16}/>{consistency.days} zile în ritmul tău.{consistency.freeze ? ' Ai o pauză de rezervă săptămâna asta.' : ''}</p>}
       </section>

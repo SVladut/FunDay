@@ -5,11 +5,15 @@ import { catalog } from '../domain/engine.ts';
 import type { Settings, State } from '../domain/state.ts';
 
 export type Mood = 'happy' | 'excited' | 'sleepy';
-const coats = {
+export const companionPalettes = {
   lavender: ['#a283ed', '#c4afff', '#6954ae'],
   blue: ['#6c9edc', '#9ec8f4', '#4561a0'],
   peach: ['#de8f92', '#ffc2b0', '#904b77'],
   mint: ['#62ac9f', '#a1e2ce', '#467b85'],
+  sun: ['#e1a650', '#ffde8a', '#a26c41'],
+  rose: ['#d977a6', '#ffc1dc', '#984870'],
+  teal: ['#459fa7', '#9ae0de', '#306c82'],
+  cocoa: ['#ac786b', '#e6bba4', '#674b59'],
 };
 
 export function CosmeticArt({ item, className }: { item: Cosmetic; className?: string }) {
@@ -30,13 +34,18 @@ export function Companion({ settings, mood = 'happy', stage = 1, equipped, class
   settings: Pick<Settings, 'style' | 'color'>; mood?: Mood; stage?: number; equipped?: State['equipped']; className?: string;
 }) {
   const unique = useId();
-  const [base, light, shadow] = coats[settings.color];
+  const [base, light, shadow] = companionPalettes[settings.color];
   const getItem = (slot: Cosmetic['slot']) => catalog.find((item) => item.id === equipped?.[slot]);
   const scarf = getItem('scarf');
   const hat = getItem('hat');
   const outfit = getItem('outfit');
   const background = getItem('background');
   const fox = settings.style === 'fox';
+  const raccoon = settings.style === 'raccoon';
+  const owl = settings.style === 'owl';
+  const panda = settings.style === 'panda';
+  const penguin = settings.style === 'penguin';
+  const beak = owl || penguin;
   return <svg className={`companion ${className}`} viewBox="0 0 280 230" aria-hidden="true">
     <defs>
       <linearGradient id={`${unique}-fur`} x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stopColor={light}/><stop offset="1" stopColor={base}/></linearGradient>
@@ -47,22 +56,32 @@ export function Companion({ settings, mood = 'happy', stage = 1, equipped, class
     <ellipse cx="145" cy="211" rx="108" ry="15" fill={`url(#${unique}-shadow)`}/>
     <g className="companion-body">
       {fox && <><path d="M164 184c28-9 32-35 66-34 11 0 21 6 31 16-10 36-32 48-61 42-16-3-27-12-36-24Z" fill={`url(#${unique}-tail)`}/><path d="M225 151c15-3 27 3 36 15-5 19-15 32-31 39 5-15-16-17-11-27-8-4 3-10 6-27Z" fill="#eee7ff"/></>}
+      {raccoon && <><path d="M170 181q35 4 51-33 9-21 26-21 20-2 17 20-6 62-77 60Z" fill={base}/><path d="M245 128q13-3 18 7 3 10-2 23l-42-5 6-12q8-10 20-13Zm-34 39 39 13q-4 9-17 16l-35-16Z" fill={shadow}/></>}
       <path d="M83 171c1-27 23-45 54-45 30 0 53 17 58 45 4 26-18 37-54 37s-61-11-58-37Z" fill={outfit?.asset.color ?? base}/>
+      {beak && <><path d="M96 151c-14 3-32 36-31 42 13 5 31-4 38-27m77-15c14 3 32 36 31 42-13 5-31-4-38-27" fill={shadow}/><path d="M111 178q26-27 54 0" fill="none" stroke={light} strokeWidth="4" opacity=".55"/></>}
       <path d="M113 172c4-13 16-18 29-18s27 7 28 20c0 12-10 22-27 22-18 0-33-10-30-24Z" fill={outfit?.asset.accent ?? '#eee5ff'} opacity=".95"/>
       {settings.style === 'bear' && <><circle cx="86" cy="71" r="25" fill={base}/><circle cx="183" cy="71" r="25" fill={base}/><circle cx="86" cy="71" r="13" fill="#efb8e4"/><circle cx="183" cy="71" r="13" fill="#efb8e4"/></>}
+      {(panda || raccoon) && <><circle cx="83" cy="77" r="21" fill={shadow}/><circle cx="191" cy="77" r="21" fill={shadow}/>{raccoon && <><circle cx="83" cy="77" r="11" fill={light}/><circle cx="191" cy="77" r="11" fill={light}/></>}</>}
+      {owl && <path d="M71 105C63 91 58 59 64 50l43 28q29-11 60 0l44-28c6 9 2 41-6 55Z" fill={shadow}/>}
+      {penguin && <path d="M113 76q12-19 25-18l-3 9q13-9 22-5l-7 11Z" fill={shadow}/>}
       {settings.style === 'bunny' && <><path d="M99 81C68 61 67 9 87 8c14-1 24 32 29 66M151 76c7-49 18-71 30-66 16 7 13 45-12 72" fill={base}/><path d="M97 70C83 51 77 19 86 19s16 31 19 48m60 1c6-28 12-49 18-47 8 3 0 31-10 49" fill="#efb8e4"/></>}
       {(fox || settings.style === 'cat') && <><path d="M68 110C57 92 52 57 62 35c8-13 54 18 70 42l22 4c18-23 51-51 63-41 10 11 4 44-10 71Z" fill={`url(#${unique}-fur)`}/><path d="M70 53c13 4 37 25 44 38l-36 13c-8-13-11-39-8-51Zm134 3c5 11 0 31-8 47l-31-13c11-15 28-29 39-34Z" fill="#e8a9da"/><path d="m72 54 22 21-19 10Z" fill="#f3c9f3" opacity=".8"/></>}
       <path d="M62 112c5-28 35-44 72-44 38 0 70 16 77 44 9 35-29 57-74 57-46 0-83-24-75-57Z" fill={`url(#${unique}-fur)`}/>
       <path d="M63 119c19-8 43-3 58 8 8 7 16 10 21 10s11-4 18-10c14-13 33-15 52-9 3 31-34 51-74 51-40 0-77-19-75-50Z" fill="#f1e9ff"/>
+      {raccoon && <path d="M70 110c18-14 37-14 61 2-4 22-46 27-60 12Zm136 0c-18-14-37-14-61 2 4 22 46 27 60 12Z" fill={shadow}/>}
+      {panda && <><ellipse cx="104" cy="118" rx="15" ry="20" transform="rotate(24 104 118)" fill={shadow}/><ellipse cx="171" cy="118" rx="15" ry="20" transform="rotate(-24 171 118)" fill={shadow}/></>}
+      {beak && <path d="M79 118c-1-18 9-30 27-30 16 0 27 10 32 19 5-9 16-19 32-19 18 0 28 12 27 30-2 20-25 34-59 35-34-1-57-15-59-35Z" fill="#fff0fa"/>}
+      {owl && <path d="m88 104 16-5 15 5m37 0 15-5 16 5" fill="none" stroke={base} strokeWidth="3" strokeLinecap="round"/>}
       <path d="M93 179c23 6 62 7 87-5l-3-20c-27 13-50 13-78 3Z" fill={scarf?.asset.color ?? '#f7be69'}/>
       <path d="M154 168c10-3 21-7 27-12l10 34-13 5-11-19Z" fill={scarf?.asset.color ?? '#efaa55'}/>
       <path d="m177 187 12-4m-9 9 12-4m-11 5 1 4m4-6 2 5m3-7 2 4" stroke={scarf?.asset.accent ?? '#ffe3a3'} strokeWidth="2.5" strokeLinecap="round"/>
       <ellipse cx="93" cy="131" rx="11" ry="5" fill="#f3a5bd" opacity=".8"/><ellipse cx="183" cy="131" rx="11" ry="5" fill="#f3a5bd" opacity=".8"/>
       {mood === 'sleepy' ? <path d="M99 118q8 8 16 0m47 0q8 8 16 0" fill="none" stroke="#382951" strokeWidth="4" strokeLinecap="round"/>
         : <><ellipse cx="107" cy="118" rx="6" ry={mood === 'excited' ? 10 : 8} fill="#302445"/><ellipse cx="169" cy="118" rx="6" ry={mood === 'excited' ? 10 : 8} fill="#302445"/><circle cx="109" cy="115" r="2" fill="white"/><circle cx="171" cy="115" r="2" fill="white"/></>}
-      <path d="M131 131q8-5 16 0c-1 5-4 7-8 7s-7-2-8-7Z" fill="#564070"/>
-      {mood === 'excited' ? <path d="M132 143q7 6 15 0-1 10-7 10t-8-10Z" fill="#783a79"/> : <path d="M131 142q4 5 8 0 4 5 8 0" fill="none" stroke="#644775" strokeWidth="2.4" strokeLinecap="round"/>}
-      <ellipse cx="110" cy="199" rx="16" ry="8" fill={light}/><ellipse cx="169" cy="199" rx="16" ry="8" fill={light}/>
+      {beak ? <><path d="M127 133q11-10 22 0l-11 10Z" fill="#e3934c"/><path d="M129 132q9-6 18 0" fill="none" stroke="#ffe0a6" strokeWidth="2" strokeLinecap="round"/></>
+        : <><path d="M131 131q8-5 16 0c-1 5-4 7-8 7s-7-2-8-7Z" fill="#564070"/>
+          {mood === 'excited' ? <path d="M132 143q7 6 15 0-1 10-7 10t-8-10Z" fill="#783a79"/> : <path d="M131 142q4 5 8 0 4 5 8 0" fill="none" stroke="#644775" strokeWidth="2.4" strokeLinecap="round"/>}</>}
+      <ellipse cx="110" cy="199" rx="16" ry="8" fill={beak ? '#efa760' : panda ? shadow : light}/><ellipse cx="169" cy="199" rx="16" ry="8" fill={beak ? '#efa760' : panda ? shadow : light}/>
       {hat && <><path d="M98 79c3-19 17-28 38-28 20 0 37 10 39 28Z" fill={hat.asset.color}/><rect x="94" y="74" width="85" height="9" rx="4" fill={hat.asset.accent}/><circle cx="136" cy="48" r="7" fill={hat.asset.accent}/></>}
       {stage >= 2 && <path d="m138 86 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#fff3ba"/>}
       {stage >= 3 && <path d="M89 66q47-40 96 1" fill="none" stroke="#ffe0a6" strokeWidth="2" strokeDasharray="3 7"/>}

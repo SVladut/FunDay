@@ -1,37 +1,28 @@
 import { useState } from 'react';
 import { EXAM_TARGET, mechanicsLabels, WEIGHT_NOTE } from '../content/game.ts';
 import { colorLabels, styleLabels } from '../content/strings.ts';
-import { companionColors, companionStyles, type Settings as Preferences } from '../domain/state.ts';
+import type { Settings as Preferences } from '../domain/state.ts';
 import { Companion } from './art.tsx';
 import { useGame } from './game-context.tsx';
 import { Field, Icon, PageTitle, SectionTitle, Toggle } from './primitives.tsx';
 
-export function SettingsPage() {
+export function SettingsPage({ onEditCharacter }: { onEditCharacter: () => void }) {
   const game = useGame();
   const { state } = game;
   const prefs = state.settings;
   const [backup, setBackup] = useState<File | null>(null);
-  const [name, setName] = useState(prefs.name);
   return <><PageTitle title="Setări" description="Potrivește aplicația cu ritmul tău."/>
     <div className="detail-grid">
-      <section className="panel detail-card stack"><SectionTitle title="Companion" icon="sparkle"/>
+      <section className="panel detail-card stack" data-tour-target="settings"><SectionTitle title="Companion" icon="sparkle"/>
         <div className="companion-settings">
           <Companion settings={prefs} equipped={state.equipped}/>
           <div className="stack">
-            <form className="stack" onSubmit={(event) => {
-              event.preventDefault();
-              if (!name.trim()) return;
-              game.settings({ name: name.trim() });
-              game.showToast('Numele companionului a fost salvat.');
-            }}>
-              <Field label="Numele companionului"><input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} required/></Field>
-              <button className="button secondary small">Salvează numele</button>
-            </form>
-            <Field label="Stil"><select value={prefs.style} onChange={(event) => game.settings({ style: event.target.value as Preferences['style'] })}>{companionStyles.map((style) => <option value={style} key={style}>{styleLabels[style]}</option>)}</select></Field>
-            <Field label="Culoare"><select value={prefs.color} onChange={(event) => game.settings({ color: event.target.value as Preferences['color'] })}>{companionColors.map((color) => <option value={color} key={color}>{colorLabels[color]}</option>)}</select></Field>
+            <div><h3>{prefs.name}</h3><p className="subtle">{styleLabels[prefs.style]} · {colorLabels[prefs.color]}</p></div>
+            <button className="button secondary" onClick={onEditCharacter}><Icon name="sparkle" size={17}/> Schimbă companionul</button>
           </div>
         </div>
         <Field label="Mesajele companionului"><select value={prefs.messages} onChange={(event) => game.settings({ messages: event.target.value as Preferences['messages'] })}><option value="all">Mai des</option><option value="few">Doar la momente importante</option><option value="off">Oprite</option></select></Field>
+        <button className="button secondary" onClick={() => game.startTour()}><Icon name="map" size={17}/> Reia turul ghidat</button>
       </section>
       <section className="panel detail-card stack"><SectionTitle title="Confort și pauze" icon="moon"/>
         <Toggle label="Pauză de la joc" description="Vezi lista simplă de sarcini. Poți reveni oricând." checked={prefs.plain} onChange={(plain) => game.settings({ plain })}/>

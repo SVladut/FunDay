@@ -6,10 +6,11 @@ import { importSave, readSave, STORAGE_KEY, writeSave } from '../domain/storage.
 import { getSeason } from '../domain/seasons.ts';
 import { messages, navigation, type Route } from '../content/strings.ts';
 import type { Situation } from '../content/seasons/schema.ts';
+import { tourSteps } from '../content/tour.ts';
 
 export type DialogState =
   | { kind: 'task'; task?: Task }
-  | { kind: 'onboarding' | 'tasks' | 'season' | 'scroll' | 'reward' | 'reset' | 'more' | 'chests' }
+  | { kind: 'tasks' | 'season' | 'scroll' | 'reward' | 'reset' | 'more' | 'chests' }
   | { kind: 'scene'; title: string; text: string; id: string }
   | { kind: 'loot'; title: string; text: string; pick: boolean };
 
@@ -101,11 +102,22 @@ function useGameState() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  function go(next: Route) {
+  function go(next: Route, replace = false) {
     setDialog(null);
     setRoute(next);
-    window.location.hash = next;
+    if (replace) window.history.replaceState(window.history.state, '', `#${next}`);
+    else window.location.hash = next;
     window.scrollTo(0, 0);
+  }
+
+  function startTour(character?: Pick<Settings, 'name' | 'style' | 'color'>) {
+    commit((previous) => ({
+      ...previous,
+      onboarding: true,
+      tourStep: tourSteps[0].id,
+      settings: character ? { ...previous.settings, ...character } : previous.settings,
+    }));
+    go('azi', true);
   }
 
   function feedback(before: State, next: State, label: string, situation: Situation) {
@@ -230,7 +242,7 @@ function useGameState() {
   }
 
   return {
-    state, issue, now, day, time, context, season, evening, route, go, dialog, setDialog, toast, showToast,
+    state, issue, now, day, time, context, season, evening, route, go, startTour, dialog, setDialog, toast, showToast,
     selectedTask, setSelectedTask, highlight, randomTask, startSprint, reaction: reaction && reaction.until >= now ? reaction.situation : null,
     message, commit, record, completeTask, splitTask, claimChest, settings, reset, restore, exportData, spawnChest,
   };

@@ -217,11 +217,6 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .daily-challenge p { font-size: 10px; }
 .daily-challenge .count-badge { margin-left: auto; }
 .sidebar-card > .side-heading + .meter { margin-top: 13px; }
-.welcome-strip { display: flex; align-items: center; gap: 12px; padding: 14px; margin-top: 19px; }
-.welcome-strip > svg { color: var(--violet); }
-.welcome-strip h2 { font-size: 16px; }
-.welcome-strip p { color: var(--muted); font-size: 12px; margin-top: 3px; }
-.welcome-strip button { margin-left: auto; }
 
 .sprint-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; gap: 17px; }
 .sprint-sidebar { display: grid; gap: 13px; }
@@ -398,8 +393,6 @@ input[type='file']::file-selector-button { background: var(--surface-2); color: 
   .task-text h3 { font-size: 15px; }
   .task-menu-button { margin-left: -9px; width: 33px; }
   .task-footer { gap: 6px; }
-  .welcome-strip { flex-wrap: wrap; }
-  .welcome-strip button { margin-left: 0; }
   .sprint-title h2 { font-size: 19px; }
   .companion-settings { grid-template-columns: minmax(74px, .65fr) minmax(0, 1.35fr); }
   .detail-card { padding: 13px; }

@@ -10,6 +10,7 @@ import { Companion } from './ui/art.tsx';
 import { Campaigns } from './ui/campaigns.tsx';
 import { Dialogs } from './ui/dialogs.tsx';
 import { GameProvider, useGame } from './ui/game-context.tsx';
+import { CharacterPicker, GuidedTour } from './ui/onboarding.tsx';
 import { Icon, Meter } from './ui/primitives.tsx';
 import { Collection, Rewards, StoryMap, Week } from './ui/progress.tsx';
 import { UpdateNotice } from './ui/pwa.tsx';
@@ -17,6 +18,7 @@ import { SettingsPage } from './ui/settings.tsx';
 import { Sprint } from './ui/sprint.tsx';
 import { Today } from './ui/today.tsx';
 import './styles.css';
+import './ui/onboarding.css';
 
 const primary = ['azi', 'sprint', 'campanii', 'harta', 'colectie', 'recompense', 'saptamana'];
 const mobileTabs = ['azi', 'sprint', 'campanii', 'colectie'];
@@ -40,6 +42,7 @@ function Shell() {
   const plain = state.settings.plain;
   const route = plain && game.route !== 'setari' ? 'azi' : game.route;
   const [mapRegion, setMapRegion] = useState<CampaignId | null>(null);
+  const [editingCharacter, setEditingCharacter] = useState(false);
   const player = levelProgress(globalXp(state));
   const stage = GAME.evolutionLevels.filter((threshold) => threshold <= player.level).length;
   const active = season.active;
@@ -57,7 +60,10 @@ function Shell() {
     }
   }, [state.settings.theme, active]);
 
-  return <div className={`app-shell ${plain ? 'plain' : ''}`}>
+  return <>{!state.onboarding || editingCharacter ? <CharacterPicker onClose={editingCharacter ? () => {
+    setEditingCharacter(false);
+    game.go('setari', true);
+  } : undefined}/> : <div className={`app-shell ${plain ? 'plain' : ''}`}>
     <a className="skip-link" href="#app-content">Sari la conținut</a>
     <aside className="rail">
       <Brand/>
@@ -93,7 +99,7 @@ function Shell() {
         {route === 'colectie' && <Collection/>}
         {route === 'recompense' && <Rewards/>}
         {route === 'saptamana' && <Week key={game.day}/>}
-        {route === 'setari' && <SettingsPage/>}
+        {route === 'setari' && <SettingsPage onEditCharacter={() => { setEditingCharacter(true); window.scrollTo(0, 0); }}/>}
       </main>
     </div>
     <nav className="mobile-nav" aria-label="Navigare pe telefon">
@@ -102,8 +108,10 @@ function Shell() {
     </nav>
     <div className="toast-region" aria-live="polite">{game.toast.text && <div className="toast panel" key={game.toast.id}><Icon name="sparkle" size={19}/>{game.toast.text}</div>}</div>
     <Dialogs/>
+    {state.tourStep && <GuidedTour/>}
+  </div>}
     <UpdateNotice/>
-  </div>;
+  </>;
 }
 
 createRoot(document.getElementById('root')!).render(<GameProvider><Shell/></GameProvider>);

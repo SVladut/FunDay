@@ -80,7 +80,7 @@ export function Sprint() {
     <div className="sprint-layout">
       <section className="panel sprint-panel">
         <div className="sprint-title"><Icon name="timer" size={20}/><h2>{sprint?.title ?? task?.title ?? 'Sprint liber'}</h2></div>
-        <div className="countdown" role="timer" aria-label="Timp rămas">
+        <div className="countdown" role="timer" aria-label="Timp rămas" data-tour-target="timer">
           <svg viewBox="0 0 230 230" aria-hidden="true"><circle className="timer-track" cx="115" cy="115" r="104"/><circle className="timer-progress" cx="115" cy="115" r="104" pathLength="100" strokeDasharray={`${left / (duration * 60) * 100} 100`} transform="rotate(-90 115 115)"/></svg>
           <strong>{text}</strong><span>{ended ? 'GATA' : running ? 'CONCENTRARE' : sprint ? 'PAUZĂ' : 'MINUTE'}</span>
         </div>

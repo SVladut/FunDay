@@ -42,6 +42,7 @@ The date engine selects the active season on startup and as the app runs. Pre-se
 ## Data and assumptions
 
 - The website is publicly reachable. It ships only starter content and keeps activity, notes, and settings in browser storage. Each browser context has its own progress. Use the same context consistently, and export JSON before clearing website data, moving devices, or switching between Safari and a Home Screen shortcut. A shortcut is optional.
+- The first visit asks for a companion, then starts the guided tour. The tour saves its current step, can be skipped, and can be replayed from Settings. The demos never log an action or award XP.
 - Sample tasks recur each day. Newly created tasks are one-offs unless marked daily. One logged action is enough to count as a day of activity. The weekly rhythm is a three-day target, with one optional day covered by a freeze. Gentle mode protects that week when there is a logged action.
 - Scrolling minutes are self-reported. A full 25-minute sprint grants credit even during practice mode. For cross-app limits, Diana can pair the website with iOS Screen Time or Android Digital Wellbeing.
 - A comeback greeting appears after three calendar days without a visit. The next eligible logged action earns the reserved chest, subject to the daily limit. Practice sprints earn reduced XP. Active and between-season sprints can earn chests.

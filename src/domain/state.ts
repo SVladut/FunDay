@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { campaignIds, GAME, mechanicsLabels, rarities, type CampaignId } from '../content/game.ts';
 import { localClock, validDay } from './calendar.ts';
 import { metrics, slots } from '../content/seasons/schema.ts';
+import { tourStepIds } from '../content/tour.ts';
 
 const text = z.string().trim().min(1).max(200);
 const day = z.string().refine(validDay);
@@ -20,8 +21,8 @@ const mechanics = z.object({
   story: z.boolean(), collection: z.boolean(), companion: z.boolean(), consistency: z.boolean(), scroll: z.boolean(), rewards: z.boolean(),
   dice: z.boolean().default(true), adaptive: z.boolean().default(true), comeback: z.boolean().default(true),
 });
-export const companionStyles = ['fox', 'cat', 'bear', 'bunny'] as const;
-export const companionColors = ['lavender', 'blue', 'peach', 'mint'] as const;
+export const companionStyles = ['fox', 'cat', 'bear', 'bunny', 'raccoon', 'owl', 'panda', 'penguin'] as const;
+export const companionColors = ['lavender', 'blue', 'peach', 'mint', 'sun', 'rose', 'teal', 'cocoa'] as const;
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 const settings = z.object({
   name: z.string().trim().min(1).max(24), style: z.enum(companionStyles), color: z.enum(companionColors),
@@ -59,6 +60,7 @@ export const stateSchema = z.object({
   combo: z.object({ count, lastAt: z.number().nonnegative(), pausedAt: z.number().nonnegative().nullable() }),
   activeSprint: sprint.nullable(), visited: day.nullable(), lastAction: day.nullable(), comeback: day.nullable(),
   challengeFocus: z.record(z.string().refine(validDay), id), onboarding: z.boolean(),
+  tourStep: z.enum(tourStepIds).nullable().default(null),
   feedback: z.array(feedback),
   extensions: z.object({ localReminderWindows: z.array(z.object({ start: time, end: time })), presenceOptIn: z.boolean() }),
 });
@@ -99,7 +101,7 @@ export function seedState(date = localClock().day): State {
     mockExams: [{ id: 'demo-mock', date, score: 735, demo: true }], weights: [], dailyChests: {},
     pendingChests: [], clearedQuests: [], badDays: [], wonBosses: [],
     combo: { count: 0, lastAt: 0, pausedAt: null }, activeSprint: null, visited: null, lastAction: null, comeback: null,
-    challengeFocus: {}, onboarding: false, feedback: [], extensions: { localReminderWindows: [], presenceOptIn: false },
+    challengeFocus: {}, onboarding: false, tourStep: null, feedback: [], extensions: { localReminderWindows: [], presenceOptIn: false },
   };
 }
 

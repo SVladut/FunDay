@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { campaignIds, campaigns, rarityLabels, type CampaignId } from '../content/game.ts';
-import { colorLabels, navigation, styleLabels } from '../content/strings.ts';
+import { navigation } from '../content/strings.ts';
 import { formatDay } from '../domain/calendar.ts';
 import { catalog, done, shouldSplit, visibleTasks } from '../domain/engine.ts';
-import { companionColors, companionStyles, enabled, makeId, type Settings, type Task } from '../domain/state.ts';
+import { enabled, makeId, type Task } from '../domain/state.ts';
 import { allSeasons } from '../domain/seasons.ts';
 import { Companion } from './art.tsx';
 import { useGame, type DialogState } from './game-context.tsx';
@@ -85,39 +85,6 @@ function TaskManager() {
   </div></Modal>;
 }
 
-function Onboarding() {
-  const game = useGame();
-  const [name, setName] = useState(game.state.settings.name);
-  const [style, setStyle] = useState<Settings['style']>(game.state.settings.style);
-  const [color, setColor] = useState<Settings['color']>(game.state.settings.color);
-  const [step, setStep] = useState(0);
-  return <Modal title={['Alege-ți companionul', 'Pregătește expediția', 'Primul pas'][step]}>
-    {step === 0 && <form className="stack" onSubmit={(event) => {
-      event.preventDefault();
-      if (!name.trim()) return;
-      game.settings({ name: name.trim(), style, color });
-      setStep(1);
-    }}>
-      <Companion settings={{ style, color }} className="modal-companion"/>
-      <Field label="Cum îl cheamă?"><input value={name} maxLength={24} required onChange={(event) => setName(event.target.value)}/></Field>
-      <div className="field-grid">
-        <Field label="Stil"><select value={style} onChange={(event) => setStyle(event.target.value as Settings['style'])}>{companionStyles.map((item) => <option key={item} value={item}>{styleLabels[item]}</option>)}</select></Field>
-        <Field label="Culoare"><select value={color} onChange={(event) => setColor(event.target.value as Settings['color'])}>{companionColors.map((item) => <option key={item} value={item}>{colorLabels[item]}</option>)}</select></Field>
-      </div><button className="button primary">Continuă <Icon name="arrow" size={17}/></button>
-    </form>}
-    {step === 1 && <div className="stack">
-      <p>Ai câteva misiuni și recompense de probă. Le poți schimba când vrei.</p>
-      <div className="group">{campaignIds.map((item) => <span className={`campaign-label ${campaigns[item].color}`} key={item}>{campaigns[item].name}</span>)}</div>
-      <button className="button primary" onClick={() => setStep(2)}>Continuă <Icon name="arrow" size={17}/></button>
-    </div>}
-    {step === 2 && <div className="stack"><p>Alege o misiune, fă primul pas și bifează ce ai făcut. Un sprint scurt îți poate ține loc de cronometru și de popas.</p>
-      <div className="group"><button className="button primary" onClick={() => { game.commit((previous) => ({ ...previous, onboarding: true })); game.setDialog({ kind: 'task' }); }}>Adaugă o misiune</button>
-        <button className="button secondary" onClick={() => { game.commit((previous) => ({ ...previous, onboarding: true })); game.go('recompense'); }}>Alege recompense</button></div>
-      <button className="button ghost" onClick={() => { game.commit((previous) => ({ ...previous, onboarding: true })); game.setDialog(null); }}>Încep cu lista de azi</button>
-    </div>}
-  </Modal>;
-}
-
 function SeasonDialog() {
   const game = useGame();
   const { season } = game;
@@ -128,7 +95,7 @@ function SeasonDialog() {
     {preseason && first && <>
       <p><strong>Sezonul 1 începe pe {formatDay(first.startDate, { day: 'numeric', month: 'long' })}.</strong> Mai sunt {season.remaining} zile.</p>
       <p>Pregătește companionul, alege-ți misiunile și încearcă un sprint. Experiența de antrenament vine cu tine în expediție.</p>
-      <div className="group"><button className="button primary" onClick={() => game.setDialog({ kind: 'onboarding' })}>Pregătește expediția</button><button className="button secondary" onClick={() => game.startSprint()}>Sprint de probă</button></div>
+      <div className="group"><button className="button primary" onClick={() => game.startTour()}>Reia turul</button><button className="button secondary" onClick={() => game.startSprint()}>Sprint de probă</button></div>
     </>}
     {season.active && <><p>{season.active.tagline}</p><p className="mini-note"><Icon name="snow" size={17}/> Ziua {season.day} din 21 · {season.remaining} zile în sezon.</p></>}
     {!preseason && featured && featured.startDate <= game.day && <>
@@ -208,7 +175,6 @@ export function Dialogs() {
   switch (dialog.kind) {
     case 'task': return <TaskForm key={dialog.task?.id ?? 'new'} task={dialog.task}/>;
     case 'tasks': return <TaskManager/>;
-    case 'onboarding': return <Onboarding/>;
     case 'season': return <SeasonDialog/>;
     case 'scroll': return <ScrollDialog/>;
     case 'reward': return <RewardPicker/>;

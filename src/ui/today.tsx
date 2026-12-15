@@ -63,7 +63,7 @@ export function SeasonHero() {
 
 export function ScrollCard() {
   const game = useGame();
-  return <section className="panel sidebar-card scroll-card">
+  return <section className="panel sidebar-card scroll-card" data-tour-target="scroll">
     <div className="side-heading"><IconTile name="scroll" color="violet"/><div><h2>Credit de scroll</h2><p>Tu alegi când îl folosești.</p></div></div>
     <div className="scroll-balance"><strong>{game.state.scrollCredit}</strong> <span>min disponibile</span></div>
     <button className="button secondary wide" onClick={() => game.setDialog({ kind: 'scroll' })}>Vreau să dau scroll <Icon name="arrow" size={16}/></button>
@@ -109,7 +109,7 @@ export function Today() {
   const companionMessage = game.evening ? 'windDown' : gentle ? 'badDay' : game.reaction ?? (enabled(state, 'comeback') && state.comeback === day ? 'comeback' : 'morning');
   return <div className="today">
     <PageTitle title={plain ? 'Lista de azi' : 'Bună, Diana!'} description={date.charAt(0).toUpperCase() + date.slice(1)}>
-      {!plain && <button className={`button ghost gentle-button ${gentle ? 'selected' : ''}`} aria-pressed={gentle} onClick={() => {
+      {!plain && <button className={`button ghost gentle-button ${gentle ? 'selected' : ''}`} data-tour-target="gentle" aria-pressed={gentle} onClick={() => {
         game.commit((previous) => ({ ...previous, badDays: gentle ? previous.badDays.filter((item) => item !== day) : [...previous.badDays, day] }));
         game.showToast(gentle ? 'Ai revenit la lista obișnuită.' : game.message('badDay'));
       }}><Icon name="heart" size={17}/> {gentle ? 'Zi blândă activă' : 'Zi mai grea?'}</button>}
@@ -124,7 +124,7 @@ export function Today() {
           </div>
         </SectionTitle>
         {!plain && <div className="task-section-meta"><span>{gentle ? 'Pași mici' : 'PRINCIPALE'}</span><span>{finished} din {tasks.main.length} gata</span></div>}
-        <div className="task-list">{tasks.main.map((task) => <TaskRow key={task.id} task={task} plain={plain}/>)}</div>
+        <div className="task-list" data-tour-target="tasks">{tasks.main.map((task) => <TaskRow key={task.id} task={task} plain={plain}/>)}</div>
         {!tasks.main.length && <Empty text="Ai loc pentru o misiune când îți vine o idee."/>}
         {tasks.bonus.length > 0 && <><div className="task-section-meta bonus-meta"><span>{plain ? 'Opționale' : gentle ? 'Un popas' : 'BONUS'}</span><span>{!gentle && !plain && 'Doar dacă ai chef'}</span></div>
           <div className="task-list">{tasks.bonus.map((task) => <TaskRow key={task.id} task={task} plain={plain}/>)}</div></>}
@@ -150,6 +150,5 @@ export function Today() {
         </section>}
       </aside>}
     </div>
-    {!plain && !state.onboarding && <section className="panel welcome-strip"><Icon name="sparkle"/><div><h2>Pregătește-ți cuibul</h2><p>Alege companionul și pregătește-ți câțiva pași pentru expediție.</p></div><button className="button secondary" onClick={() => game.setDialog({ kind: 'onboarding' })}>Personalizează <Icon name="arrow" size={16}/></button></section>}
   </div>;
 }

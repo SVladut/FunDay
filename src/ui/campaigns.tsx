@@ -159,7 +159,7 @@ export function Campaigns({ initial, showMap }: { initial: CampaignId | null; sh
     {campaignIds.map((id) => {
       const item = campaigns[id];
       const level = levelProgress(state.campaignXp[id]);
-      return <button className="panel campaign-card" key={id} onClick={() => setFocus(id)}>
+      return <button className="panel campaign-card" key={id} data-tour-target={id === 'study' ? 'campaigns' : undefined} onClick={() => setFocus(id)}>
         <div className="side-heading"><IconTile name={item.icon} color={item.color}/><div><h2>{item.name}</h2><p>{item.goal}</p></div><Icon name="chevron"/></div>
         {enabled(state, 'xp') && <><div className="meter-label"><span>Nivel {level.level} · {campaignTitle(id, level.level)}</span><strong>{level.current}/{level.required} XP</strong></div><Meter value={level.current} max={level.required} label={`Experiență ${item.name}`} color={item.color}/></>}
         <p className="campaign-progress">{progress[id]}</p>
