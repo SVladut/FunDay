@@ -1,5 +1,10 @@
 node_modules/
 dist/
 .npm-cache/
+.vite/
 .local/
+.env.development.local
+.env
+.env.*.local
+target/
 *.tsbuildinfo

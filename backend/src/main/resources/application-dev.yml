@@ -1,0 +1,4 @@
+quest:
+  cookie-secure: ${COOKIE_SECURE:false}
+management:
+  endpoint.health.show-details: always
