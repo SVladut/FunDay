@@ -37,6 +37,7 @@ server:
 management:
   endpoints.web.exposure.include: health
   endpoint.health.show-details: never
+  health.mail.enabled: false
 springdoc:
   api-docs.path: /api-docs
 quest:

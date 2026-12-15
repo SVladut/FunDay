@@ -35,7 +35,7 @@ self.addEventListener('message', (event) => {
 });
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || !url.href.startsWith(scope)) return;
+  if (event.request.method !== 'GET' || !url.href.startsWith(scope) || url.pathname.includes('/api/v1/')) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     if (event.request.mode === 'navigate') return await cache.match(new URL('./index.html', scope)) ?? fetch(event.request);

@@ -67,6 +67,7 @@ class AccountIntegrationTest {
 
     @Test
     void protectedRequestsAndCrossOriginRules() throws Exception {
+        web.perform(get("/actuator/health")).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("UP"));
         web.perform(get(PREFIX + "/sync")).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("unauthorized"));
         web.perform(post(PREFIX + "/auth/refresh")).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("forbidden"));
         web.perform(options(PREFIX + "/auth/refresh")

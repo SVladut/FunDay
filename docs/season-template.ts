@@ -1,5 +1,5 @@
-import type { Cosmetic, Quest, SeasonDefinition, Situation } from '../src/content/seasons/schema.ts';
-import { situations } from '../src/content/seasons/schema.ts';
+import type { Cosmetic, Quest, SeasonDefinition, Situation } from '../frontend/src/content/seasons/schema.ts';
+import { situations } from '../frontend/src/content/seasons/schema.ts';
 
 // After copying into src/content/seasons, replace both schema import paths with ./schema.ts.
 // Update the export name, dates, and placeholders. Both dates are inclusive.

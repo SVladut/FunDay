@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { campaignIds, GAME, mechanicsLabels, rarities, type CampaignId } from '../content/game.ts';
+import { campaignIds, GAME, mechanicsLabels, rarities, TIME_ZONE, type CampaignId } from '../content/game.ts';
 import { localClock, validDay } from './calendar.ts';
 import { metrics, slots } from '../content/seasons/schema.ts';
 import { tourStepIds } from '../content/tour.ts';
@@ -24,6 +24,9 @@ const mechanics = z.object({
 export const companionStyles = ['fox', 'cat', 'bear', 'bunny', 'raccoon', 'owl', 'panda', 'penguin'] as const;
 export const companionColors = ['lavender', 'blue', 'peach', 'mint', 'sun', 'rose', 'teal', 'cocoa'] as const;
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+export const timezoneSchema = z.string().max(64).refine((value) => {
+  try { new Intl.DateTimeFormat('ro', { timeZone: value }); return true; } catch { return false; }
+});
 const settings = z.object({
   name: z.string().trim().min(1).max(24), style: z.enum(companionStyles), color: z.enum(companionColors),
   sound: z.boolean(), haptics: z.boolean(), messages: z.enum(['all', 'few', 'off']), theme: z.enum(['auto', 'light', 'dark']),
@@ -31,6 +34,7 @@ const settings = z.object({
   override: z.string().refine((value) => !value || (validDay(value.slice(0, 10)) && value.length === 16 && value[10] === 'T' && time.safeParse(value.slice(11)).success)),
   examDate: z.union([z.literal(''), day]), questionGoal: count,
   scrollPerSprint: z.number().int().min(0).max(60), chestCap: z.number().int().min(1).max(20),
+  timezone: timezoneSchema.default(TIME_ZONE),
 });
 const event = z.object({
   id, date: day, metric: z.enum(metrics), amount: count, campaign: campaign.optional(),
@@ -76,7 +80,7 @@ export type SprintLength = SprintSession['duration'];
 export const defaultSettings: Settings = {
   name: 'Lumi', style: 'fox', color: 'lavender', sound: false, haptics: false, messages: 'all', theme: 'auto',
   weight: false, windDown: GAME.windDown, plain: false, dev: false, mechanics: mechanicalDefaults,
-  override: '', examDate: '', questionGoal: 0, scrollPerSprint: GAME.scrollCredit, chestCap: GAME.chestCap,
+  override: '', examDate: '', questionGoal: 0, scrollPerSprint: GAME.scrollCredit, chestCap: GAME.chestCap, timezone: TIME_ZONE,
 };
 
 const sampleTasks: [string, string, string, CampaignId, number, Task['type']][] = [

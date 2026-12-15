@@ -1,18 +1,31 @@
 import { useState } from 'react';
-import { EXAM_TARGET, mechanicsLabels, WEIGHT_NOTE } from '../content/game.ts';
+import { EXAM_TARGET, mechanicsLabels, PRESEASON_START, WEIGHT_NOTE } from '../content/game.ts';
+import { addDays } from '../domain/calendar.ts';
+import { allSeasons } from '../domain/seasons.ts';
 import { colorLabels, styleLabels } from '../content/strings.ts';
 import type { Settings as Preferences } from '../domain/state.ts';
 import { Companion } from './art.tsx';
 import { useGame } from './game-context.tsx';
 import { Field, Icon, PageTitle, SectionTitle, Toggle } from './primitives.tsx';
+import { AccountPanel, useAccount } from '../account/account-ui.tsx';
+
+const firstSeason = allSeasons[0];
+const travelDates = [
+  PRESEASON_START < firstSeason.startDate ? [`${PRESEASON_START}T12:00`, 'Pre-sezon'] : [`${addDays(firstSeason.startDate, -1)}T12:00`, 'Înainte de sezon'],
+  [`${firstSeason.startDate}T00:00`, 'Ziua 1'],
+  [`${firstSeason.endDate}T12:00`, 'Ultima zi'],
+  [`${addDays(firstSeason.endDate, 1)}T12:00`, 'După sezon'],
+];
 
 export function SettingsPage({ onEditCharacter }: { onEditCharacter: () => void }) {
   const game = useGame();
+  const { profile: account } = useAccount();
   const { state } = game;
   const prefs = state.settings;
   const [backup, setBackup] = useState<File | null>(null);
   return <><PageTitle title="Setări" description="Potrivește aplicația cu ritmul tău."/>
     <div className="detail-grid">
+      <AccountPanel/>
       <section className="panel detail-card stack" data-tour-target="settings"><SectionTitle title="Companion" icon="sparkle"/>
         <div className="companion-settings">
           <Companion settings={prefs} equipped={state.equipped}/>
@@ -47,26 +60,26 @@ export function SettingsPage({ onEditCharacter }: { onEditCharacter: () => void 
           return <Toggle key={key} label={label} checked={prefs.mechanics[key]} onChange={(value) => game.settings({ mechanics: { ...prefs.mechanics, [key]: value } })}/>;
         })}
       </section>
-      <section className="panel detail-card stack"><SectionTitle title="Datele tale" icon="download"/>
+      {!account && <section className="panel detail-card stack"><SectionTitle title="Datele tale" icon="download"/>
         <p className="subtle">Progresul este păstrat în acest browser. Exportă o copie pentru alt telefon sau dacă vrei să eliberezi datele Safari.</p>
         <button className="button secondary" onClick={game.exportData}><Icon name="download" size={17}/> Exportă o copie JSON</button>
         <Field label="Alege o copie JSON"><input type="file" accept=".json,application/json" onChange={(event) => setBackup(event.target.files?.[0] ?? null)}/></Field>
         {backup && <button className="button secondary" onClick={async () => { await game.restore(backup); setBackup(null); }}>Înlocuiește progresul cu această copie</button>}
         <button className="button danger" onClick={() => game.setDialog({ kind: 'reset' })}>Resetează datele</button>
-      </section>
+      </section>}
       <section className="panel detail-card stack"><SectionTitle title="Pe iPhone" icon="scroll"/>
         <p className="subtle">Deschide linkul în Safari. Dacă vrei o scurtătură, din meniul Partajare alege „Adăugați la ecranul principal”. După prima vizită, poți folosi aplicația și fără internet.</p>
-        <Toggle label="Instrumente de test" checked={prefs.dev} onChange={(dev) => game.settings({ dev })}/>
-        {prefs.dev && <div className="stack">
+        {(!account || account.demo) && <Toggle label="Instrumente de test" checked={prefs.dev} onChange={(dev) => game.settings({ dev })}/>}
+        {prefs.dev && (!account || account.demo) && <div className="stack">
           <Field label="Călătorie în timp · ora României"><input type="datetime-local" value={prefs.override} onChange={(event) => game.settings({ override: event.target.value.slice(0, 16) })}/></Field>
           <div className="group">
-            {([['2026-12-15T12:00', 'Pre-sezon'], ['2027-01-01T00:00', 'Ziua 1'], ['2027-01-21T12:00', 'Ultima zi'], ['2027-01-22T12:00', 'După sezon']] as const).map(([override, label]) => <button key={override} className="button ghost small" onClick={() => game.settings({ override })}>{label}</button>)}
+            {travelDates.map(([override, label]) => <button key={override} className="button ghost small" onClick={() => game.settings({ override })}>{label}</button>)}
             <button className="button secondary small" onClick={() => game.settings({ override: '' })}>Ora reală</button>
           </div>
           <div className="group">
             <button className="button secondary small" onClick={() => game.commit((previous) => ({ ...previous, campaignXp: { ...previous.campaignXp, study: previous.campaignXp.study + 100 } }))}>Adaugă 100 XP</button>
             <button className="button secondary small" onClick={game.spawnChest}>Creează un cufăr</button>
-            <button className="button danger small" onClick={() => game.setDialog({ kind: 'reset' })}>Resetează datele</button>
+            {!account && <button className="button danger small" onClick={() => game.setDialog({ kind: 'reset' })}>Resetează datele</button>}
           </div>
         </div>}
       </section>

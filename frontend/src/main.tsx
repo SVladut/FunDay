@@ -9,7 +9,8 @@ import { enabled } from './domain/state.ts';
 import { Companion } from './ui/art.tsx';
 import { Campaigns } from './ui/campaigns.tsx';
 import { Dialogs } from './ui/dialogs.tsx';
-import { GameProvider, useGame } from './ui/game-context.tsx';
+import { useGame } from './ui/game-context.tsx';
+import { AccountGate } from './account/account-ui.tsx';
 import { CharacterPicker, GuidedTour } from './ui/onboarding.tsx';
 import { Icon, Meter } from './ui/primitives.tsx';
 import { Collection, Rewards, StoryMap, Week } from './ui/progress.tsx';
@@ -114,4 +115,4 @@ function Shell() {
   </>;
 }
 
-createRoot(document.getElementById('root')!).render(<GameProvider><Shell/></GameProvider>);
+createRoot(document.getElementById('root')!).render(<AccountGate><Shell/></AccountGate>);

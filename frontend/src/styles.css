@@ -65,6 +65,10 @@ svg { flex-shrink: 0; vertical-align: middle; }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 .hero-button:focus-visible { outline-color: #fff; }
 ::selection { color: var(--text); background: var(--surface-3); }
+.account-entry { width: min(440px, calc(100% - 28px)); margin: clamp(24px, 12vh, 105px) auto; }
+.account-entry .brand { margin: 0 0 12px; }
+.account-entry h1 { font-size: 30px; }
+.account-entry .panel { padding: clamp(14px, 4vw, 24px); }
 .skip-link { position: fixed; z-index: 20; top: 10px; left: 10px; transform: translateY(-160%); background: var(--surface); padding: 9px 16px; border-radius: 10px; }
 .skip-link:focus { transform: none; }
 

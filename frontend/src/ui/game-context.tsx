@@ -8,6 +8,12 @@ import { messages, navigation, type Route } from '../content/strings.ts';
 import type { Situation } from '../content/seasons/schema.ts';
 import { tourSteps } from '../content/tour.ts';
 
+export interface GameStore {
+  read: typeof readSave;
+  write: typeof writeSave;
+  subscribe: (listener: () => void) => (() => void);
+}
+
 export type DialogState =
   | { kind: 'task'; task?: Task }
   | { kind: 'tasks' | 'season' | 'scroll' | 'reward' | 'reset' | 'more' | 'chests' }
@@ -41,8 +47,8 @@ function soundEffect() {
   }
 }
 
-function useGameState() {
-  const [snapshot, setSnapshot] = useState(readSave);
+function useGameState(store?: GameStore) {
+  const [snapshot, setSnapshot] = useState(() => store ? store.read() : readSave());
   const current = useRef(snapshot);
   const [now, setNow] = useState(Date.now);
   const [route, setRoute] = useState(routeFromHash);
@@ -52,7 +58,7 @@ function useGameState() {
   const [highlight, setHighlight] = useState('');
   const [reaction, setReaction] = useState<{ situation: Situation; until: number } | null>(null);
   const { state, issue } = snapshot;
-  const { day, time } = localClock(new Date(now), state.settings.override);
+  const { day, time } = localClock(new Date(now), state.settings.override, state.settings.timezone);
   const context = { day, time, now };
   const season = getSeason(day);
   const evening = isWindDown(time, state.settings.windDown);
@@ -62,8 +68,8 @@ function useGameState() {
     const previous = current.current;
     const next = recipe(previous.state);
     if (next === previous.state && !replace) return next;
-    const allowed = previous.issue !== 'invalid' || replace;
-    const nextIssue = allowed ? (writeSave(next) ? null : 'blocked') : 'invalid';
+    const allowed = store || previous.issue !== 'invalid' || replace;
+    const nextIssue = allowed ? ((store ? store.write(next) : writeSave(next)) ? null : 'blocked') : 'invalid';
     const updated = { state: next, issue: nextIssue } as const;
     current.current = updated;
     setSnapshot(updated);
@@ -73,23 +79,26 @@ function useGameState() {
   useEffect(() => {
     const tick = () => setNow(Date.now());
     const hash = () => { setRoute(routeFromHash()); window.scrollTo(0, 0); };
-    const storage = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY) return;
-      const updated = readSave();
+    const replaceSnapshot = (updated: ReturnType<typeof readSave>) => {
       current.current = updated;
       setSnapshot(updated);
     };
+    const storage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY) replaceSnapshot(readSave());
+    };
+    const unsubscribe = store ? store.subscribe(() => replaceSnapshot(store.read())) : undefined;
     const interval = window.setInterval(tick, 1000);
     window.addEventListener('hashchange', hash);
-    window.addEventListener('storage', storage);
+    if (!store) window.addEventListener('storage', storage);
     document.addEventListener('visibilitychange', tick);
     return () => {
       window.clearInterval(interval);
       window.removeEventListener('hashchange', hash);
       window.removeEventListener('storage', storage);
       document.removeEventListener('visibilitychange', tick);
+      unsubscribe?.();
     };
-  }, []);
+  }, [store]);
 
   useEffect(() => {
     if (!state.settings.override) commit((previous) => visit(previous, day));
@@ -250,8 +259,8 @@ function useGameState() {
 
 const GameContext = createContext<ReturnType<typeof useGameState> | null>(null);
 
-export function GameProvider({ children }: { children: ReactNode }) {
-  return <GameContext.Provider value={useGameState()}>{children}</GameContext.Provider>;
+export function GameProvider({ children, store }: { children: ReactNode; store?: GameStore }) {
+  return <GameContext.Provider value={useGameState(store)}>{children}</GameContext.Provider>;
 }
 
 export function useGame() {
